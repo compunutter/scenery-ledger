@@ -1,9 +1,7 @@
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SceneryLedger.Views;
 using Windows.Graphics;
-using WinRT.Interop;
 
 namespace SceneryLedger;
 
@@ -14,12 +12,11 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         try
         {
-            var windowId = Win32Interop.GetWindowIdFromWindow(WindowNative.GetWindowHandle(this));
-            AppWindow.GetFromWindowId(windowId).Resize(new SizeInt32(1440, 920));
+            AppWindow.Resize(new SizeInt32(1440, 920));
         }
         catch (Exception)
         {
-            // The default window size is fine if the AppWindow API is unavailable.
+            // The default window size is fine if AppWindow is not ready yet.
         }
 
         ContentFrame.Navigate(typeof(LibraryPage));
