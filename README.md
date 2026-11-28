@@ -4,6 +4,10 @@ A Windows app that reads the Microsoft Flight Simulator 2024 scenery library and
 
 The scanning and merge logic lives in a .NET 8 class library and is covered by tests. The window is an unpackaged WinUI 3 app and builds on Windows only.
 
+## Download
+
+[v0.1](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1) is a self-contained 64-bit zip. Unzip it and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+
 ## What a scan fills in
 
 | Column | Where it comes from |
