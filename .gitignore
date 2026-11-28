@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+*.binlog
+*.tmp
+__pycache__/
+*.pyc
+.idea/
+[Dd]ebug/
+[Rr]elease/
+publish/

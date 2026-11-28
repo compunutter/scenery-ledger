@@ -1,0 +1,79 @@
+# Scenery Ledger
+
+A Windows app that reads the Microsoft Flight Simulator 2024 scenery library and the GSX Pro airport-profile folder, and keeps a list of what is actually installed. It replaces a hand-kept Notion table: ICAO, name, region, premium, GSX, Code F, developer, version, URL and notes, plus a map.
+
+The scanning and merge logic lives in a .NET 8 class library and is covered by tests. The window is an unpackaged WinUI 3 app and builds on Windows only.
+
+## What a scan fills in
+
+| Column | Where it comes from |
+| --- | --- |
+| ICAO | Folder name, manifest title, paths inside `layout.json`, and the GSX file name |
+| Name | Embedded OurAirports catalogue, otherwise the package title. Editable |
+| Region | ICAO prefix, using the same buckets as the sheet (UK, DE, EI, BE, US, ESP, FR, AU/SW, ME, and the country code otherwise) |
+| Premium | Guessed from the publisher, or from a third-party airport in Official or Streamed. A flightsim.to link is not premium. Click the box to override |
+| GSX | Ticked only when a profile for that ICAO is in the GSX folder. A profile that is still inside the scenery package is mentioned, not ticked |
+| Code F | Not in the package files. Click the cell to cycle blank, Yes, No. The choice is kept |
+| Developer | `creator` in `manifest.json` |
+| Version | `package_version` |
+| URL | A link found in a readme or url file in the package, preferring flightsim.to. Editable |
+| Notes | “Built into MSFS”, “Update via Contrail” for a linked Community package, or “Disabled in Content Manager”. Editable |
+| Tag | Free text, shown as a small pill beside the name (for example Open). Not detected |
+
+Two packages for the same ICAO stay as two rows. Airports you add with **Add airport** stay on the list until a package or a GSX profile covers them, and any name, notes, URL, tag, Code F or premium you set on that wishlist row is kept when the package later appears. Edits are stored in `%LOCALAPPDATA%\SceneryLedger\library.json`. A scan does not write to the simulator or to GSX.
+
+Source (Community, Official, Streamed, GSX, or not installed) is in the details pane rather than a table column.
+
+## Where it looks
+
+MSFS 2024, Microsoft Store and Steam:
+
+- `InstalledPackagesPath` inside `UserCfg.opt`
+- Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\`
+- Steam: `%APPDATA%\Microsoft Flight Simulator 2024\`
+- `Community`, `Official` (including `OneStore` or `Steam` underneath) and `StreamedPackages`
+
+GSX Pro airport profiles (shared by MSFS 2020 and 2024):
+
+- `%APPDATA%\Virtuali\GSX\MSFS`
+
+Aircraft profiles under `%APPDATA%\Virtuali\Airplanes` are ignored. `presets.ini` and any file with more than 20 `icao=` keys are ignored. Override either folder in Settings if the sim is on another drive.
+
+## Map
+
+The map is a WebView2 page using Leaflet and marker clusters. Markers are coloured by premium, GSX and wishlist. Clicking a marker selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the Leaflet scripts. The table works without either.
+
+## Build
+
+Requirements on Windows:
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (the app) and the .NET 8 SDK (the tests; the .NET 10 SDK can build both)
+- [Windows App Runtime 1.8](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) for the matching architecture. The app is framework-dependent and does not carry the runtime
+- [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already present on current Windows 11)
+
+```powershell
+dotnet test tests/SceneryLedger.Core.Tests/SceneryLedger.Core.Tests.csproj -c Release
+dotnet build src/SceneryLedger.App/SceneryLedger.App.csproj -c Release -p:Platform=x64
+```
+
+The executable is under `src/SceneryLedger.App/bin/x64/Release/net10.0-windows10.0.26100.0/`.
+
+On Linux or macOS only the library tests can be built. The WinUI project needs the Windows SDK.
+
+To refresh the embedded airport list (about 20,000 four-letter idents from [OurAirports](https://ourairports.com/data/)):
+
+```bash
+python3 tools/build-airport-db.py
+```
+
+Then rebuild. Airports added to the world after this snapshot still show up when the folder or file name is a known ICAO prefix and is not a brand token such as `GAYA` or `PMDG`.
+
+## Limits
+
+- Code F is manual. Nothing in the manifest says whether the aerodrome is Code F.
+- Premium is a guess. Override it when the guess is wrong; clearing the value back to the guess drops the override.
+- A Community junction or symlink is labelled “Update via Contrail”. A folder you linked yourself gets the same note.
+- A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped.
+- Official packages are read, never written.
+- GSX ini files are not filtered into 2020-only versus 2024-only profiles.
+- The Windows build of this repository is what produces the app. The scanner tests do not compile the WinUI project.

@@ -1,0 +1,32 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Core tests (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test the scanner
+        run: dotnet test tests/SceneryLedger.Core.Tests/SceneryLedger.Core.Tests.csproj -c Release
+
+  windows:
+    name: WinUI app (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Test the scanner
+        run: dotnet test tests/SceneryLedger.Core.Tests/SceneryLedger.Core.Tests.csproj -c Release
+      - name: Build the unpackaged app
+        run: dotnet build src/SceneryLedger.App/SceneryLedger.App.csproj -c Release -p:Platform=x64

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SceneryLedger.Core</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Description>Scans MSFS 2024 scenery packages and GSX profiles into an airport library.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\data\airports.tsv.gz">
+      <LogicalName>SceneryLedger.Core.airports.tsv.gz</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

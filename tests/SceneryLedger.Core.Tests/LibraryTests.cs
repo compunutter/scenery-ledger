@@ -1,0 +1,297 @@
+using SceneryLedger.Core.Catalog;
+using SceneryLedger.Core.Library;
+using SceneryLedger.Core.Scanning;
+using Xunit;
+
+namespace SceneryLedger.Core.Tests;
+
+public class LibraryTests
+{
+    private static readonly AirportCatalog Catalog = AirportCatalog.LoadEmbedded();
+
+    [Fact]
+    public void Catalogue_knows_the_airports_on_the_sheet()
+    {
+        Assert.True(Catalog.TryGet("EGLL", out var heathrow));
+        Assert.InRange(heathrow.Latitude, 51.0, 52.0);
+        Assert.Equal("UK", RegionMap.Pill("EGLL", heathrow.Country));
+        Assert.Equal("UK", RegionMap.Pill("EGHI", "GB"));
+        Assert.Equal("DE", RegionMap.Pill("EDDF", "DE"));
+        Assert.Equal("BE", RegionMap.Pill("ELLX", "LU"));
+        Assert.Equal("AU/SW", RegionMap.Pill("LOWI", "AT"));
+        Assert.Equal("AU/SW", RegionMap.Pill("LSGG", "CH"));
+        Assert.Equal("US", RegionMap.Pill("KDEN", "US"));
+        Assert.Equal("ME", RegionMap.Pill("OMDB", "AE"));
+        Assert.Equal("ESP", RegionMap.Pill("LEMD", "ES"));
+        Assert.Equal("EI", RegionMap.Pill("EICK", "IE"));
+    }
+
+    [Fact]
+    public void Name_cleaner_drops_airport_suffixes()
+    {
+        Assert.Equal("London Heathrow", NameCleaner.Clean("London Heathrow Airport"));
+        Assert.Equal("Compton Abbas", NameCleaner.Clean("Compton Abbas Airfield"));
+        Assert.Equal("Frankfurt am Main", NameCleaner.Clean("Frankfurt am Main International Airport"));
+    }
+
+    [Fact]
+    public void UserCfg_reads_a_quoted_packages_path()
+    {
+        var root = Temp();
+        var cfg = Path.Combine(root, "UserCfg.opt");
+        File.WriteAllText(cfg, """
+            GraphicsVR { }
+            InstalledPackagesPath "D:\Flight\MSFS 2024 Packages"
+            """);
+        Assert.Equal(@"D:\Flight\MSFS 2024 Packages", UserCfgReader.ReadInstalledPackagesPath(cfg));
+    }
+
+    [Fact]
+    public void Locator_uses_the_packages_path_from_the_newer_UserCfg()
+    {
+        var local = Temp();
+        var roaming = Temp();
+        var storePackages = Temp();
+        var steamPackages = Temp();
+        Directory.CreateDirectory(storePackages);
+        Directory.CreateDirectory(steamPackages);
+
+        var storeCfgDir = Path.Combine(local, "Packages", InstallLocator.StorePackageFamily, "LocalCache");
+        Directory.CreateDirectory(storeCfgDir);
+        File.WriteAllText(Path.Combine(storeCfgDir, "UserCfg.opt"), $"InstalledPackagesPath \"{storePackages}\"");
+        File.SetLastWriteTimeUtc(Path.Combine(storeCfgDir, "UserCfg.opt"), DateTime.UtcNow.AddDays(-2));
+
+        var steamCfgDir = Path.Combine(roaming, "Microsoft Flight Simulator 2024");
+        Directory.CreateDirectory(steamCfgDir);
+        File.WriteAllText(Path.Combine(steamCfgDir, "UserCfg.opt"), $"InstalledPackagesPath \"{steamPackages}\"");
+
+        var located = InstallLocator.Locate(local, roaming, packagesOverride: null, gsxOverride: null);
+        Assert.Equal(steamPackages, located.PackagesRoot);
+        Assert.Equal("Steam", located.Edition);
+    }
+
+    [Fact]
+    public void Scan_builds_the_sheet_from_packages_gsx_and_the_watchlist()
+    {
+        var root = Temp();
+        var packages = Path.Combine(root, "Packages");
+        var gsx = Path.Combine(root, "GSX");
+        Directory.CreateDirectory(gsx);
+
+        WritePackage(
+            Path.Combine(packages, "Community", "inibuilds-airport-eghi-southampton"),
+            "Southampton Airport",
+            "iniBuilds",
+            "1.2.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/world/scenery/EGHI.bgl","size":10,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Official2024", "OneStore", "gaya-airport-eddf-frankfurt"),
+            "Frankfurt",
+            "Gaya Simulations",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDF/EDDF.bgl","size":10,"date":1},{"path":"scenery/EDDF/EDDF_lights.bgl","size":10,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Community", "flightbeam-kden"),
+            "Denver International",
+            "Flightbeam",
+            "2.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/KDEN.bgl","size":10,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Official2024", "OneStore", "asobo-airport-kden-denver"),
+            "Denver",
+            "Asobo Studio",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/KDEN.xml","size":10,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Community", "pmdg-aircraft-738"),
+            "PMDG 737",
+            "PMDG",
+            "3.0.0",
+            "AIRCRAFT",
+            """{"content":[{"path":"SimObjects/Airplanes/PMDG/aircraft.cfg","size":10,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Community", "fs-base-genericairports"),
+            "Generic Airports",
+            "Asobo",
+            "1.0.0",
+            "SCENERY",
+            LayoutWithManyAirports());
+        WritePackage(
+            Path.Combine(packages, "Community", "freeware-eghq-newquay"),
+            "Newquay",
+            "Community Author",
+            "0.9.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHQ.bgl","size":10,"date":1}]}""",
+            extraFiles: new Dictionary<string, string>
+            {
+                ["readme.txt"] = "Download page https://flightsim.to/file/12345/newquay",
+            });
+
+        var linked = Path.Combine(packages, "Community", "flightbeam-lfbo-real");
+        var linkedTarget = Path.Combine(root, "Contrail", "lfbo");
+        WritePackage(linkedTarget, "Toulouse", "Flightbeam", "1.1.0", "SCENERY",
+            """{"content":[{"path":"scenery/LFBO.bgl","size":10,"date":1}]}""");
+        Directory.CreateSymbolicLink(linked, linkedTarget);
+
+        File.WriteAllText(Path.Combine(gsx, "EGHI.ini"), "[GENERAL]\r\nicao = EGHI\r\n");
+        File.WriteAllText(Path.Combine(gsx, "EGLL-gaya.ini"), "icao=EGLL\r\n");
+        File.WriteAllText(Path.Combine(gsx, "presets.ini"), string.Join("\n", Enumerable.Range(0, 25).Select(i => $"icao=E{i:000}")));
+        File.WriteAllText(Path.Combine(packages, "Content.xml"), """
+            <Content><Package name="asobo-airport-kden-denver" active="false"/></Content>
+            """);
+
+        var library = new UserLibrary
+        {
+            PackagesPath = packages,
+            GsxPath = gsx,
+            Watchlist = ["EBBR", "EGHI"],
+            Edits =
+            {
+                [RowKeys.Wish("EBBR")] = new RowEdit { Notes = "Want this one", CodeF = "No" },
+                [RowKeys.Package(Path.Combine(packages, "Community", "inibuilds-airport-eghi-southampton"), "EGHI")] =
+                    new RowEdit { CodeF = "No", Url = "https://inibuilds.com/eghi" },
+            },
+        };
+
+        var output = LibraryScanner.Scan(library, Temp(), Temp(), Catalog);
+        var rows = output.Rows;
+
+        Assert.DoesNotContain(rows, row => row.Developer == "PMDG");
+        Assert.DoesNotContain(rows, row => row.PackageName == "fs-base-genericairports");
+        Assert.Contains(rows, row => row.Icao == "EGLL" && row.Source == "GSX" && row.Gsx);
+
+        var southampton = Assert.Single(rows, row => row.Icao == "EGHI");
+        Assert.Equal("Southampton", southampton.Name);
+        Assert.Equal("UK", southampton.Region);
+        Assert.True(southampton.Premium);
+        Assert.True(southampton.Gsx);
+        Assert.Equal("No", southampton.CodeF);
+        Assert.Equal("iniBuilds", southampton.Developer);
+        Assert.Equal("1.2.0", southampton.Version);
+        Assert.Equal("https://inibuilds.com/eghi", southampton.Url);
+        Assert.Equal("Community", southampton.Source);
+        Assert.DoesNotContain(rows, row => row.Icao == "EGHI" && row.Wishlist);
+
+        var frankfurt = Assert.Single(rows, row => row.Icao == "EDDF");
+        Assert.True(frankfurt.Premium);
+        Assert.True(frankfurt.BuiltIn);
+        Assert.Equal("Built into MSFS", frankfurt.Notes);
+        Assert.Equal("Official", frankfurt.Source);
+
+        var denvers = rows.Where(row => row.Icao == "KDEN").ToList();
+        Assert.Equal(2, denvers.Count);
+        Assert.Contains(denvers, row => row.Developer == "Flightbeam" && row.Premium && row.Source == "Community");
+        var asoboDenver = Assert.Single(denvers, row => row.CreatorMatchesAsobo());
+        Assert.False(asoboDenver.Premium);
+        Assert.Equal("Disabled in Content Manager", asoboDenver.Notes);
+        Assert.True(asoboDenver.Disabled);
+
+        var newquay = Assert.Single(rows, row => row.Icao == "EGHQ");
+        Assert.False(newquay.Premium);
+        Assert.Contains("flightsim.to", newquay.Url, StringComparison.OrdinalIgnoreCase);
+
+        var toulouse = Assert.Single(rows, row => row.Icao == "LFBO");
+        Assert.True(toulouse.Linked);
+        Assert.Equal("Update via Contrail", toulouse.Notes);
+
+        var brussels = Assert.Single(rows, row => row.Icao == "EBBR");
+        Assert.True(brussels.Wishlist);
+        Assert.Equal("No", brussels.CodeF);
+        Assert.Equal("Want this one", brussels.Notes);
+        Assert.False(string.IsNullOrWhiteSpace(brussels.Name));
+        Assert.NotNull(brussels.Latitude);
+        Assert.DoesNotContain(rows, row => row.Icao is "GAYA" or "REAL");
+    }
+
+    [Fact]
+    public void Layout_picks_up_a_second_airport_shipped_in_the_same_package()
+    {
+        var root = Temp();
+        WritePackage(
+            Path.Combine(root, "Community", "mkstudios-airport-eick-cork"),
+            "Cork",
+            "MK Studios",
+            "1.0.0",
+            "SCENERY",
+            """
+            {"content":[
+              {"path":"scenery/EICK/EICK.bgl","size":1,"date":1},
+              {"path":"scenery/EIKY/EIKY.bgl","size":1,"date":1}
+            ]}
+            """);
+        var library = new UserLibrary { PackagesPath = root, GsxPath = Path.Combine(root, "missing-gsx") };
+        var output = LibraryScanner.Scan(library, Temp(), Temp(), Catalog);
+        var codes = output.Rows.Select(row => row.Icao).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("EICK", codes);
+        Assert.Contains("EIKY", codes);
+    }
+
+    [Fact]
+    public void Edits_round_trip_through_the_library_file()
+    {
+        var path = Path.Combine(Temp(), "library.json");
+        var library = new UserLibrary
+        {
+            PackagesPath = @"D:\MSFS",
+            Watchlist = ["egss"],
+            Edits = { ["wish|EGSS"] = new RowEdit { CodeF = "Yes", Notes = "Stansted" } },
+        };
+        LibraryStore.Save(path, library);
+        var loaded = LibraryStore.Load(path);
+        Assert.Equal(@"D:\MSFS", loaded.PackagesPath);
+        Assert.Equal("EGSS", Assert.Single(loaded.Watchlist));
+        Assert.Equal("Yes", loaded.Edits["wish|EGSS"].CodeF);
+    }
+
+    private static string Temp()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "ledger-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private static void WritePackage(
+        string directory,
+        string title,
+        string creator,
+        string version,
+        string contentType,
+        string layout,
+        Dictionary<string, string>? extraFiles = null)
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "manifest.json"), $$"""
+            {
+              "dependencies": [],
+              "content_type": "{{contentType}}",
+              "title": "{{title}}",
+              "manufacturer": "",
+              "creator": "{{creator}}",
+              "package_version": "{{version}}"
+            }
+            """);
+        File.WriteAllText(Path.Combine(directory, "layout.json"), layout);
+        if (extraFiles is null)
+            return;
+        foreach (var (name, contents) in extraFiles)
+            File.WriteAllText(Path.Combine(directory, name), contents);
+    }
+
+    private static string LayoutWithManyAirports()
+    {
+        var paths = Enumerable.Range(0, 30).Select(i =>
+            $"{{\"path\":\"scenery/E{i:000}.bgl\",\"size\":1,\"date\":1}}");
+        return "{\"content\":[" + string.Join(",", paths) + "]}";
+    }
+}
+
+file static class RowAssert
+{
+    public static bool CreatorMatchesAsobo(this AirportRow row) =>
+        row.Developer.Contains("Asobo", StringComparison.OrdinalIgnoreCase);
+}

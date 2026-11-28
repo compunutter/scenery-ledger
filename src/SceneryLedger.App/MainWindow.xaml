@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="SceneryLedger.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Scenery Ledger">
+    <Grid Background="{StaticResource LedgerPageBrush}">
+        <NavigationView
+            x:Name="Nav"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="True"
+            PaneDisplayMode="Left"
+            OpenPaneLength="188"
+            ItemInvoked="OnItemInvoked">
+            <NavigationView.MenuItems>
+                <NavigationViewItemHeader Content="Scenery Ledger" />
+                <NavigationViewItem Content="Library" Tag="library" Icon="Library" IsSelected="True" />
+            </NavigationView.MenuItems>
+            <Frame x:Name="ContentFrame" />
+        </NavigationView>
+    </Grid>
+</Window>

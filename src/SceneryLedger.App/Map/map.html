@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scenery Ledger map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <style>
+    html, body, #map { height: 100%; margin: 0; background: #e7edf3; font-family: "Segoe UI", sans-serif; }
+    .pin { border-radius: 999px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(16, 24, 40, .35); }
+    .pin.selected { outline: 2px solid #143C6E; outline-offset: 2px; }
+    .legend {
+      position: absolute; z-index: 500; right: 12px; top: 12px; background: rgba(255,255,255,.94);
+      border: 1px solid #e4e8ee; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #18202a;
+      box-shadow: 0 8px 20px rgba(16, 24, 40, .08);
+    }
+    .legend div { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+    .swatch { width: 10px; height: 10px; border-radius: 99px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+    .leaflet-popup-content { margin: 10px 12px; line-height: 1.35; }
+    .leaflet-popup-content b { font-family: Consolas, monospace; }
+    #status {
+      position: absolute; z-index: 500; left: 12px; bottom: 12px; background: #fff; border-radius: 6px;
+      padding: 6px 8px; font-size: 12px; color: #667085; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="legend">
+    <div><span class="swatch" style="background:#143C6E"></span>Premium and GSX</div>
+    <div><span class="swatch" style="background:#0F7A5A"></span>GSX</div>
+    <div><span class="swatch" style="background:#B86E00"></span>Premium</div>
+    <div><span class="swatch" style="background:#5C6B7A"></span>Scenery</div>
+    <div><span class="swatch" style="background:#98A2B3"></span>Not installed</div>
+  </div>
+  <div id="status">Map tiles or the map library could not be loaded.</div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script>
+    const status = document.getElementById("status");
+    if (!window.L) {
+      status.style.display = "block";
+      status.textContent = "Could not load the map library. Check the network connection.";
+    } else {
+      const map = L.map("map", { zoomControl: true, worldCopyJump: true }).setView([51.5, -1.5], 5);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      }).addTo(map);
+      L.control.scale({ imperial: false }).addTo(map);
+      let group = L.markerClusterGroup ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 36 }) : L.layerGroup();
+      group.addTo(map);
+      const markers = new Map();
+      let selected = null;
+      let fitted = false;
+
+      function colour(airport) {
+        if (airport.wishlist) return "#98A2B3";
+        if (airport.premium && airport.gsx) return "#143C6E";
+        if (airport.gsx) return "#0F7A5A";
+        if (airport.premium) return "#B86E00";
+        return "#5C6B7A";
+      }
+
+      function icon(airport, on) {
+        const size = on ? 16 : 12;
+        return L.divIcon({
+          className: "",
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          html: `<div class="pin${on ? " selected" : ""}" style="width:${size - 4}px;height:${size - 4}px;background:${colour(airport)}"></div>`
+        });
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, function (ch) {
+          switch (ch) {
+            case "&": return "\u0026amp;";
+            case "<": return "\u0026lt;";
+            case ">": return "\u0026gt;";
+            case "\"": return "\u0026quot;";
+            default: return "\u0026#39;";
+          }
+        });
+      }
+
+      function popup(airport) {
+        const lines = [`<b>${escapeHtml(airport.icao)}</b> ${escapeHtml(airport.name)}`];
+        if (airport.developer) lines.push(escapeHtml(airport.developer) + (airport.version ? " · " + escapeHtml(airport.version) : ""));
+        lines.push(airport.gsx ? "GSX profile installed" : "No GSX profile");
+        if (airport.notes) lines.push(escapeHtml(airport.notes));
+        return lines.join("<br>");
+      }
+
+      function select(key, pan) {
+        if (selected && markers.has(selected)) {
+          const previous = markers.get(selected);
+          previous.setIcon(icon(previous.airport, false));
+        }
+        selected = key;
+        if (!key || !markers.has(key)) return;
+        const marker = markers.get(key);
+        marker.setIcon(icon(marker.airport, true));
+        if (pan) {
+          map.panTo(marker.getLatLng(), { animate: true });
+          marker.openPopup();
+        }
+      }
+
+      function render(message) {
+        group.clearLayers();
+        markers.clear();
+        const airports = message.airports || [];
+        const bounds = [];
+        for (const airport of airports) {
+          if (typeof airport.lat !== "number" || typeof airport.lon !== "number") continue;
+          const marker = L.marker([airport.lat, airport.lon], { icon: icon(airport, false), title: airport.icao });
+          marker.airport = airport;
+          marker.bindPopup(popup(airport));
+          marker.on("click", () => {
+            select(airport.key, false);
+            if (window.chrome && window.chrome.webview) {
+              window.chrome.webview.postMessage({ type: "select", key: airport.key });
+            }
+          });
+          markers.set(airport.key, marker);
+          group.addLayer(marker);
+          bounds.push([airport.lat, airport.lon]);
+        }
+        if (message.fit && bounds.length) {
+          map.fitBounds(bounds, { padding: [28, 28], maxZoom: 7 });
+          fitted = true;
+        } else if (!fitted && bounds.length) {
+          map.fitBounds(bounds, { padding: [28, 28], maxZoom: 7 });
+          fitted = true;
+        }
+        select(message.select || selected, false);
+        setTimeout(() => map.invalidateSize(), 50);
+      }
+
+      function onMessage(event) {
+        let message = event.data;
+        if (typeof message === "string") {
+          try { message = JSON.parse(message); } catch (err) { return; }
+        }
+        message = message || {};
+        if (message.type === "data") render(message);
+        if (message.type === "select") select(message.key, true);
+        if (message.type === "resize") map.invalidateSize();
+      }
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener("message", onMessage);
+        window.chrome.webview.postMessage({ type: "ready" });
+      }
+    }
+  </script>
+</body>
+</html>

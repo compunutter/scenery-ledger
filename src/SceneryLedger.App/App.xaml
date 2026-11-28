@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="SceneryLedger.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:SceneryLedger.Converters"
+    RequestedTheme="Light">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <conv:RegionBackgroundConverter x:Key="RegionBackground" />
+            <conv:DeveloperBackgroundConverter x:Key="DeveloperBackground" />
+            <conv:CodeFBrushConverter x:Key="CodeFBrush" />
+            <conv:CodeFLabelConverter x:Key="CodeFLabel" />
+            <conv:NonEmptyVisibilityConverter x:Key="NonEmpty" />
+            <SolidColorBrush x:Key="LedgerPageBrush" Color="#F3F5F8" />
+            <SolidColorBrush x:Key="LedgerInkBrush" Color="#18202A" />
+            <SolidColorBrush x:Key="LedgerMutedBrush" Color="#667085" />
+            <SolidColorBrush x:Key="LedgerLineBrush" Color="#E4E8EE" />
+            <SolidColorBrush x:Key="LedgerAccentBrush" Color="#143C6E" />
+            <SolidColorBrush x:Key="LedgerRowHoverBrush" Color="#F4F7FB" />
+            <SolidColorBrush x:Key="LedgerRowSelectedBrush" Color="#E7F0FA" />
+            <Style x:Key="PrimaryButton" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource LedgerAccentBrush}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="14,7" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="QuietBox" TargetType="TextBox">
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="4,2" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="MinHeight" Value="28" />
+            </Style>
+            <Style x:Key="HeaderButton" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0,8" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource LedgerMutedBrush}" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
