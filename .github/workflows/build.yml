@@ -48,8 +48,21 @@ jobs:
           $exe = Get-Item publish\SceneryLedger.App.exe
           if ($exe.Length -lt 30MB) { throw "SceneryLedger.App.exe is only $($exe.Length) bytes. The single-file publish did not include the runtime." }
           Get-ChildItem publish -Recurse -Filter *.pdb | Remove-Item -Force
-          tar -a -c -f $zip -C publish .
-          tar -tf $zip | Select-String -Pattern "SceneryLedger.App.exe" -SimpleMatch
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $destination = Join-Path (Get-Location) $zip
+          if (Test-Path $destination) { Remove-Item $destination -Force }
+          # tar zips use a "./" entry and a data descriptor. Explorer reports those as invalid.
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            (Resolve-Path publish).Path,
+            $destination,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false)
+          $packed = [System.IO.Compression.ZipFile]::OpenRead($destination)
+          try {
+            $names = @($packed.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains "SceneryLedger.App.exe") { throw "Zip is missing SceneryLedger.App.exe. Entries: $($names -join ', ')" }
+          }
+          finally { $packed.Dispose() }
           Get-Item $zip, $exe | Format-List Name, Length
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
