@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -48,7 +49,7 @@ public static partial class PackageScanner
                 if (package is not null)
                     result.Packages.Add(package);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or DecoderFallbackException)
             {
                 if (result.Warnings.Count < 12)
                     result.Warnings.Add($"Skipped {Path.GetFileName(directory)}: {ex.Message}");
@@ -99,8 +100,8 @@ public static partial class PackageScanner
         if (ShouldSkipFolder(folderName))
             return null;
 
-        using var stream = File.OpenRead(manifestPath);
-        using var document = JsonDocument.Parse(stream, new JsonDocumentOptions
+        var json = TextFiles.ReadString(manifestPath);
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions
         {
             AllowTrailingCommas = true,
             CommentHandling = JsonCommentHandling.Skip,
@@ -275,7 +276,7 @@ public static partial class PackageScanner
                 var info = new FileInfo(file);
                 if (info.Length > 100_000)
                     continue;
-                CollectUrls(File.ReadAllText(file), candidates);
+                CollectUrls(TextFiles.ReadString(file), candidates);
             }
         }
         catch (IOException)

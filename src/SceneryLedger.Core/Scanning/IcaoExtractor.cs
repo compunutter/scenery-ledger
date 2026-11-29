@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using SceneryLedger.Core.Catalog;
 
@@ -58,9 +59,9 @@ public static partial class IcaoExtractor
         string text;
         try
         {
-            text = File.ReadAllText(layoutPath);
+            text = TextFiles.ReadString(layoutPath);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
         {
             return [];
         }

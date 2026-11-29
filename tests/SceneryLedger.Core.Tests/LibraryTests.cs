@@ -1,3 +1,4 @@
+using System.Text;
 using SceneryLedger.Core.Catalog;
 using SceneryLedger.Core.Library;
 using SceneryLedger.Core.Scanning;
@@ -229,6 +230,37 @@ public class LibraryTests
         var codes = output.Rows.Select(row => row.Icao).ToHashSet(StringComparer.Ordinal);
         Assert.Contains("EICK", codes);
         Assert.Contains("EIKY", codes);
+    }
+
+    [Fact]
+    public void Invalid_utf8_in_a_manifest_does_not_abort_the_scan()
+    {
+        var root = Temp();
+        var bad = Path.Combine(root, "Community", "latin-eghi");
+        Directory.CreateDirectory(bad);
+        var manifest = Encoding.Latin1.GetBytes("""
+            {
+              "content_type": "SCENERY",
+              "title": "Café view",
+              "creator": "Aérosoft",
+              "package_version": "1.0.0"
+            }
+            """);
+        File.WriteAllBytes(Path.Combine(bad, "manifest.json"), manifest);
+        File.WriteAllText(Path.Combine(bad, "layout.json"), """{"content":[{"path":"scenery/EGHI.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "gaya-airport-eddf"),
+            "Frankfurt",
+            "Gaya",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDF.bgl","size":1,"date":1}]}""");
+
+        var output = LibraryScanner.Scan(new UserLibrary { PackagesPath = root }, Temp(), Temp(), Catalog);
+
+        Assert.Contains(output.Rows, row => row.Icao == "EGHI");
+        Assert.Contains(output.Rows, row => row.Icao == "EDDF");
+        Assert.DoesNotContain(output.Warnings, warning => warning.Contains("transcode", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.2](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.2) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles. The v0.1.1 zip was packed in a way Explorer refuses to open, and v0.1 closed before the window appeared.
+[v0.1.3](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.3) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 ## What a scan fills in
 
