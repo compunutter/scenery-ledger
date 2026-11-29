@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1) is a self-contained 64-bit zip. Unzip it and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.1](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.1) is a self-contained 64-bit zip. Unzip the whole folder and run `SceneryLedger.App.exe`. Leave `Map` next to the executable. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles. v0.1 launched as a folder of runtime DLLs and closed before the window opened; do not use that zip.
 
 ## What a scan fills in
 
@@ -52,15 +52,16 @@ The map is a WebView2 page using Leaflet and marker clusters. Markers are colour
 Requirements on Windows:
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (the app) and the .NET 8 SDK (the tests; the .NET 10 SDK can build both)
-- [Windows App Runtime 1.8](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) for the matching architecture. The app is framework-dependent and does not carry the runtime
 - [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already present on current Windows 11)
+
+The published app carries its own .NET and Windows App SDK runtime. A separate Windows App Runtime install is not required.
 
 ```powershell
 dotnet test tests/SceneryLedger.Core.Tests/SceneryLedger.Core.Tests.csproj -c Release
-dotnet build src/SceneryLedger.App/SceneryLedger.App.csproj -c Release -p:Platform=x64
+dotnet publish src/SceneryLedger.App/SceneryLedger.App.csproj -c Release -p:Platform=x64 -r win-x64
 ```
 
-The executable is under `src/SceneryLedger.App/bin/x64/Release/net10.0-windows10.0.26100.0/`.
+The executable is under `src/SceneryLedger.App/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64/publish/`. Keep the `Map` folder beside `SceneryLedger.App.exe`.
 
 On Linux or macOS only the library tests can be built. The WinUI project needs the Windows SDK.
 

@@ -13,11 +13,19 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <WindowsPackageType>None</WindowsPackageType>
-    <!-- Framework-dependent: the PC needs the Windows App Runtime 1.8, which the SDK bootstrap loads. -->
-    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Self-contained folder publishes of unpackaged WinUI exit before the window opens
+         (Microsoft.UI.Xaml 0xc000027b). The single-file layout is what actually launches. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSdkUndockedRegFreeWinRTInitialize>true</WindowsAppSdkUndockedRegFreeWinRTInitialize>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
     <ApplicationTitle>Scenery Ledger</ApplicationTitle>
     <Description>MSFS 2024 scenery and GSX library.</Description>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,7 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Map\map.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Map\map.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

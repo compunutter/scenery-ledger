@@ -43,17 +43,15 @@ jobs:
           dotnet publish src/SceneryLedger.App/SceneryLedger.App.csproj `
             -c Release `
             -p:Platform=x64 `
-            -p:RuntimeIdentifierOverride=win-x64 `
-            -p:SelfContained=true `
-            -p:WindowsAppSDKSelfContained=true `
-            -p:PublishTrimmed=false `
+            -r win-x64 `
             -o publish
-          if (-not (Test-Path publish\SceneryLedger.App.exe)) { throw "SceneryLedger.App.exe was not published." }
-          if (-not (Test-Path publish\Map\map.html)) { throw "Map\map.html was not published." }
+          $exe = Get-Item publish\SceneryLedger.App.exe
+          if ($exe.Length -lt 30MB) { throw "SceneryLedger.App.exe is only $($exe.Length) bytes. The single-file publish did not include the runtime." }
+          if (-not (Test-Path publish\Map\map.html)) { throw "Map\map.html was not published next to the executable." }
           Get-ChildItem publish -Recurse -Filter *.pdb | Remove-Item -Force
           tar -a -c -f $zip -C publish .
           tar -tf $zip | Select-String -Pattern "SceneryLedger.App.exe" -SimpleMatch
-          Get-Item $zip | Format-List Name, Length
+          Get-Item $zip, $exe | Format-List Name, Length
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
