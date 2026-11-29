@@ -4,24 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Scenery Ledger map</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" />
   <style>
     html, body, #map { height: 100%; margin: 0; background: #e7edf3; font-family: "Segoe UI", sans-serif; }
-    .pin { border-radius: 999px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(16, 24, 40, .35); }
-    .pin.selected { outline: 2px solid #143C6E; outline-offset: 2px; }
     .legend {
-      position: absolute; z-index: 500; right: 12px; top: 12px; background: rgba(255,255,255,.94);
+      position: absolute; z-index: 2; right: 12px; top: 12px; background: rgba(255,255,255,.94);
       border: 1px solid #e4e8ee; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #18202a;
       box-shadow: 0 8px 20px rgba(16, 24, 40, .08);
     }
     .legend div { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
     .swatch { width: 10px; height: 10px; border-radius: 99px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
-    .leaflet-popup-content { margin: 10px 12px; line-height: 1.35; }
-    .leaflet-popup-content b { font-family: Consolas, monospace; }
+    .maplibregl-popup-content { padding: 10px 12px; line-height: 1.35; font-family: "Segoe UI", sans-serif; font-size: 13px; color: #18202a; }
+    .maplibregl-popup-content b { font-family: Consolas, monospace; }
+    .maplibregl-ctrl-attrib { font-size: 11px; }
     #status {
-      position: absolute; z-index: 500; left: 12px; bottom: 12px; background: #fff; border-radius: 6px;
+      position: absolute; z-index: 2; left: 12px; bottom: 28px; background: #fff; border-radius: 6px;
       padding: 6px 8px; font-size: 12px; color: #667085; display: none;
     }
   </style>
@@ -36,25 +33,38 @@
     <div><span class="swatch" style="background:#98A2B3"></span>Not installed</div>
   </div>
   <div id="status">Map tiles or the map library could not be loaded.</div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
   <script>
     const status = document.getElementById("status");
-    if (!window.L) {
+    if (!window.maplibregl) {
       status.style.display = "block";
       status.textContent = "Could not load the map library. Check the network connection.";
     } else {
-      const map = L.map("map", { zoomControl: true, worldCopyJump: true }).setView([51.5, -1.5], 5);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
-      }).addTo(map);
-      L.control.scale({ imperial: false }).addTo(map);
-      let group = L.markerClusterGroup ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 36 }) : L.layerGroup();
-      group.addTo(map);
-      const markers = new Map();
+      const map = new maplibregl.Map({
+        container: "map",
+        style: "https://tiles.openfreemap.org/styles/positron",
+        center: [-1.5, 51.5],
+        zoom: 5,
+        maxZoom: 16,
+        attributionControl: true
+      });
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+      map.addControl(new maplibregl.ScaleControl({ maxWidth: 80, unit: "metric" }), "bottom-left");
+
+      const airportsByKey = new Map();
       let selected = null;
       let fitted = false;
+      let ready = false;
+      const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 14, maxWidth: "280px" });
+      const empty = { type: "FeatureCollection", features: [] };
+
+      map.on("error", (event) => {
+        if (map.isStyleLoaded()) return;
+        const message = (event && event.error && event.error.message) || "";
+        if (!message) return;
+        status.style.display = "block";
+        status.textContent = "Could not load the map. Check the network connection.";
+      });
 
       function colour(airport) {
         if (airport.wishlist) return "#98A2B3";
@@ -62,16 +72,6 @@
         if (airport.gsx) return "#0F7A5A";
         if (airport.premium) return "#B86E00";
         return "#5C6B7A";
-      }
-
-      function icon(airport, on) {
-        const size = on ? 16 : 12;
-        return L.divIcon({
-          className: "",
-          iconSize: [size, size],
-          iconAnchor: [size / 2, size / 2],
-          html: `<div class="pin${on ? " selected" : ""}" style="width:${size - 4}px;height:${size - 4}px;background:${colour(airport)}"></div>`
-        });
       }
 
       function escapeHtml(value) {
@@ -86,7 +86,7 @@
         });
       }
 
-      function popup(airport) {
+      function popupHtml(airport) {
         const lines = [`<b>${escapeHtml(airport.icao)}</b> ${escapeHtml(airport.name)}`];
         if (airport.developer) lines.push(escapeHtml(airport.developer) + (airport.version ? " · " + escapeHtml(airport.version) : ""));
         lines.push(airport.gsx ? "GSX profile installed" : "No GSX profile");
@@ -94,50 +94,69 @@
         return lines.join("<br>");
       }
 
+      function collection(airports) {
+        return {
+          type: "FeatureCollection",
+          features: airports.filter((airport) => typeof airport.lat === "number" && typeof airport.lon === "number").map((airport) => ({
+            type: "Feature",
+            id: airport.key,
+            properties: { key: airport.key, colour: colour(airport) },
+            geometry: { type: "Point", coordinates: [airport.lon, airport.lat] }
+          }))
+        };
+      }
+
+      function selectedCollection() {
+        const airport = selected ? airportsByKey.get(selected) : null;
+        if (!airport) return empty;
+        return {
+          type: "FeatureCollection",
+          features: [{
+            type: "Feature",
+            properties: {},
+            geometry: { type: "Point", coordinates: [airport.lon, airport.lat] }
+          }]
+        };
+      }
+
+      function showPopup(airport) {
+        if (!airport) return;
+        popup.setLngLat([airport.lon, airport.lat]).setHTML(popupHtml(airport)).addTo(map);
+      }
+
       function select(key, pan) {
-        if (selected && markers.has(selected)) {
-          const previous = markers.get(selected);
-          previous.setIcon(icon(previous.airport, false));
+        selected = key && airportsByKey.has(key) ? key : null;
+        const source = map.getSource("selected");
+        if (source) source.setData(selectedCollection());
+        if (!selected) {
+          popup.remove();
+          return;
         }
-        selected = key;
-        if (!key || !markers.has(key)) return;
-        const marker = markers.get(key);
-        marker.setIcon(icon(marker.airport, true));
-        if (pan) {
-          map.panTo(marker.getLatLng(), { animate: true });
-          marker.openPopup();
-        }
+        if (!pan) return;
+        const airport = airportsByKey.get(selected);
+        map.flyTo({ center: [airport.lon, airport.lat], zoom: Math.max(map.getZoom(), 11), essential: true });
+        showPopup(airport);
+      }
+
+      function fit(airports) {
+        const points = airports.filter((airport) => typeof airport.lat === "number" && typeof airport.lon === "number");
+        if (!points.length) return;
+        const bounds = new maplibregl.LngLatBounds();
+        for (const airport of points) bounds.extend([airport.lon, airport.lat]);
+        map.fitBounds(bounds, { padding: 28, maxZoom: 7, duration: 0 });
+        fitted = true;
       }
 
       function render(message) {
-        group.clearLayers();
-        markers.clear();
+        if (!ready) return;
+        airportsByKey.clear();
         const airports = message.airports || [];
-        const bounds = [];
-        for (const airport of airports) {
-          if (typeof airport.lat !== "number" || typeof airport.lon !== "number") continue;
-          const marker = L.marker([airport.lat, airport.lon], { icon: icon(airport, false), title: airport.icao });
-          marker.airport = airport;
-          marker.bindPopup(popup(airport));
-          marker.on("click", () => {
-            select(airport.key, false);
-            if (window.chrome && window.chrome.webview) {
-              window.chrome.webview.postMessage({ type: "select", key: airport.key });
-            }
-          });
-          markers.set(airport.key, marker);
-          group.addLayer(marker);
-          bounds.push([airport.lat, airport.lon]);
-        }
-        if (message.fit && bounds.length) {
-          map.fitBounds(bounds, { padding: [28, 28], maxZoom: 7 });
-          fitted = true;
-        } else if (!fitted && bounds.length) {
-          map.fitBounds(bounds, { padding: [28, 28], maxZoom: 7 });
-          fitted = true;
-        }
-        select(message.select || selected, false);
-        setTimeout(() => map.invalidateSize(), 50);
+        for (const airport of airports) airportsByKey.set(airport.key, airport);
+        map.getSource("airports").setData(collection(airports));
+        if (message.fit || !fitted) fit(airports);
+        const next = message.select || selected;
+        select(next && airportsByKey.has(next) ? next : null, false);
+        setTimeout(() => map.resize(), 50);
       }
 
       function onMessage(event) {
@@ -148,13 +167,94 @@
         message = message || {};
         if (message.type === "data") render(message);
         if (message.type === "select") select(message.key, true);
-        if (message.type === "resize") map.invalidateSize();
+        if (message.type === "resize") map.resize();
       }
 
-      if (window.chrome && window.chrome.webview) {
-        window.chrome.webview.addEventListener("message", onMessage);
-        window.chrome.webview.postMessage({ type: "ready" });
-      }
+      map.on("load", () => {
+        map.addSource("airports", {
+          type: "geojson",
+          data: empty,
+          cluster: true,
+          clusterRadius: 40,
+          clusterMaxZoom: 12
+        });
+        map.addSource("selected", { type: "geojson", data: empty });
+        map.addLayer({
+          id: "clusters",
+          type: "circle",
+          source: "airports",
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": ["step", ["get", "point_count"], "#8fce6b", 10, "#4caf50", 50, "#2e7d32"],
+            "circle-radius": ["step", ["get", "point_count"], 16, 10, 20, 50, 26],
+            "circle-stroke-width": 2,
+            "circle-stroke-color": "#ffffff"
+          }
+        });
+        map.addLayer({
+          id: "cluster-count",
+          type: "symbol",
+          source: "airports",
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": ["get", "point_count_abbreviated"],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": 12
+          },
+          paint: { "text-color": "#17301a" }
+        });
+        map.addLayer({
+          id: "points",
+          type: "circle",
+          source: "airports",
+          filter: ["!", ["has", "point_count"]],
+          paint: {
+            "circle-radius": 6,
+            "circle-color": ["get", "colour"],
+            "circle-stroke-width": 2,
+            "circle-stroke-color": "#ffffff"
+          }
+        });
+        map.addLayer({
+          id: "selected",
+          type: "circle",
+          source: "selected",
+          paint: {
+            "circle-radius": 11,
+            "circle-color": "rgba(20, 60, 110, 0.12)",
+            "circle-stroke-width": 3,
+            "circle-stroke-color": "#143C6E"
+          }
+        });
+
+        map.on("click", "clusters", (event) => {
+          const feature = event.features && event.features[0];
+          if (!feature) return;
+          const center = feature.geometry.coordinates;
+          map.getSource("airports").getClusterExpansionZoom(feature.properties.cluster_id).then((zoom) => {
+            map.easeTo({ center, zoom });
+          }).catch(() => {});
+        });
+        map.on("click", "points", (event) => {
+          const feature = event.features && event.features[0];
+          if (!feature) return;
+          const key = feature.properties.key;
+          select(key, false);
+          showPopup(airportsByKey.get(key));
+          if (window.chrome && window.chrome.webview)
+            window.chrome.webview.postMessage({ type: "select", key });
+        });
+        for (const layer of ["clusters", "points"]) {
+          map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
+          map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+        }
+
+        ready = true;
+        if (window.chrome && window.chrome.webview) {
+          window.chrome.webview.addEventListener("message", onMessage);
+          window.chrome.webview.postMessage({ type: "ready" });
+        }
+      });
     }
   </script>
 </body>

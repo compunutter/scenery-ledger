@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.3](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.3) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.4](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.4) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 ## What a scan fills in
 
@@ -45,7 +45,7 @@ Aircraft profiles under `%APPDATA%\Virtuali\Airplanes` are ignored. `presets.ini
 
 ## Map
 
-The map is a WebView2 page using Leaflet and marker clusters. Markers are coloured by premium, GSX and wishlist. Clicking a marker selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the Leaflet scripts. The table works without either.
+The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. Markers are coloured by premium, GSX and wishlist, and nearby airports are clustered. Clicking a marker selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
 
 ## Build
 
