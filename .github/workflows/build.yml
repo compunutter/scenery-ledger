@@ -47,7 +47,6 @@ jobs:
             -o publish
           $exe = Get-Item publish\SceneryLedger.App.exe
           if ($exe.Length -lt 30MB) { throw "SceneryLedger.App.exe is only $($exe.Length) bytes. The single-file publish did not include the runtime." }
-          if (-not (Test-Path publish\Map\map.html)) { throw "Map\map.html was not published next to the executable." }
           Get-ChildItem publish -Recurse -Filter *.pdb | Remove-Item -Force
           tar -a -c -f $zip -C publish .
           tar -tf $zip | Select-String -Pattern "SceneryLedger.App.exe" -SimpleMatch

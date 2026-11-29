@@ -451,7 +451,7 @@ public sealed partial class LibraryPage : Page
             _core = MapWeb.CoreWebView2;
             _core.Settings.AreDefaultContextMenusEnabled = false;
             _core.Settings.IsStatusBarEnabled = false;
-            var folder = Path.Combine(AppContext.BaseDirectory, "Map");
+            var folder = ExtractMapPage();
             _core.SetVirtualHostNameToFolderMapping("scenery-ledger.local", folder, CoreWebView2HostResourceAccessKind.Allow);
             _core.WebMessageReceived += OnMapMessage;
             _core.Navigate("https://scenery-ledger.local/map.html");
@@ -461,6 +461,20 @@ public sealed partial class LibraryPage : Page
             MapFallback.Visibility = Visibility.Visible;
             _mapStarting = false;
         }
+    }
+
+    private static string ExtractMapPage()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SceneryLedger", "map");
+        Directory.CreateDirectory(folder);
+        var destination = Path.Combine(folder, "map.html");
+        using var stream = typeof(App).Assembly.GetManifestResourceStream("SceneryLedger.Map.map.html")
+            ?? throw new InvalidOperationException("The map page is missing from the application.");
+        using var reader = new StreamReader(stream);
+        var html = reader.ReadToEnd();
+        if (!File.Exists(destination) || File.ReadAllText(destination) != html)
+            File.WriteAllText(destination, html);
+        return folder;
     }
 
     private void OnMapMessage(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
