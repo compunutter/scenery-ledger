@@ -64,11 +64,43 @@ jobs:
           }
           finally { $packed.Dispose() }
           Get-Item $zip, $exe | Format-List Name, Length
+      - name: Pack the installer
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ github.ref_name }}"
+          if ($version.StartsWith("v")) { $version = $version.Substring(1) }
+          if ("${{ github.ref_type }}" -ne "tag") {
+            $version = ([xml](Get-Content src/SceneryLedger.App/SceneryLedger.App.csproj)).Project.PropertyGroup.Version |
+              Where-Object { $_ } |
+              Select-Object -First 1
+          }
+          dotnet tool update -g vpk --version 1.2.161
+          try {
+            vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token $env:GH_TOKEN
+          } catch {
+            Write-Host "No previous Velopack release to delta against: $_"
+          }
+          $notes = ".github/release-v$version.md"
+          $pack = @(
+            "pack", "-u", "SceneryLedger.App", "-v", $version, "-p", "publish",
+            "-e", "SceneryLedger.App.exe", "-r", "win-x64", "-o", "Releases",
+            "--packTitle", "Scenery Ledger", "--packAuthors", "Scenery Ledger",
+            "--shortcuts", "StartMenuRoot"
+          )
+          if (Test-Path $notes) { $pack += @("--releaseNotes", $notes) }
+          vpk @pack
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
           name: SceneryLedger-${{ github.ref_name }}-win-x64
-          path: SceneryLedger-*-win-x64.zip
+          path: |
+            SceneryLedger-*-win-x64.zip
+            Releases/*.exe
+            Releases/*.nupkg
+            Releases/releases.*.json
           if-no-files-found: error
       - name: Publish the GitHub release
         if: github.ref_type == 'tag'
@@ -79,8 +111,14 @@ jobs:
           $notes = ".github/release-${{ github.ref_name }}.md"
           if (-not (Test-Path $notes)) {
             $notes = "release-notes.txt"
-            "Scenery Ledger ${{ github.ref_name }}. Unzip the attached zip and run SceneryLedger.App.exe." | Set-Content $notes
+            "Scenery Ledger ${{ github.ref_name }}. Run the Setup.exe installer. Installed copies check GitHub for updates when they start." | Set-Content $notes
           }
-          gh release create "${{ github.ref_name }}" "SceneryLedger-${{ github.ref_name }}-win-x64.zip" `
-            --title "Scenery Ledger ${{ github.ref_name }}" `
-            --notes-file $notes
+          vpk upload github `
+            --repoUrl "https://github.com/${{ github.repository }}" `
+            --token $env:GH_TOKEN `
+            --publish `
+            --merge `
+            --releaseName "Scenery Ledger ${{ github.ref_name }}" `
+            --tag "${{ github.ref_name }}"
+          gh release upload "${{ github.ref_name }}" "SceneryLedger-${{ github.ref_name }}-win-x64.zip" --clobber
+          gh release edit "${{ github.ref_name }}" --title "Scenery Ledger ${{ github.ref_name }}" --notes-file $notes

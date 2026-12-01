@@ -20,6 +20,7 @@ public sealed partial class SettingsPage : Page
         PackagesBox.Text = library.PackagesPath ?? "";
         GsxBox.Text = library.GsxPath ?? "";
         StartupSwitch.IsOn = library.ScanOnStartup;
+        VersionText.Text = $"Version {AppUpdates.DisplayVersion}. The installer checks GitHub for a newer release when the app starts and restarts if one is found.";
         var install = App.Session.Install;
         Detected.Text = install is null
             ? "No scan yet. Save and scan to detect the MSFS 2024 edition."

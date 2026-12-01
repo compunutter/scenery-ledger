@@ -15,3 +15,5 @@ __pycache__/
 [Dd]ebug/
 [Rr]elease/
 publish/
+Releases/
+Releases-x64/

@@ -41,6 +41,7 @@ public partial class App : Application
             _window = new MainWindow();
             MainAppWindow = _window;
             _window.Activate();
+            _ = AppUpdates.ApplyOnStartupAsync();
             if (Session.Library.ScanOnStartup)
                 _ = Session.ScanAsync(fitMap: true);
         }

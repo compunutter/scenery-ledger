@@ -6,7 +6,9 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.6](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.6) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.7](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.7) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+
+Installed copies check GitHub for a newer release when they start, download it in the background, and restart into it. The library file stays in `%LOCALAPPDATA%\SceneryLedger\library.json`. A zip of the raw program is still attached for a portable run without updates.
 
 ## What a scan fills in
 
@@ -62,6 +64,14 @@ dotnet publish src/SceneryLedger.App/SceneryLedger.App.csproj -c Release -p:Plat
 ```
 
 The executable is `SceneryLedger.App.exe` in the publish folder (`src/SceneryLedger.App/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64/publish/`).
+
+To wrap that publish folder in an installer (needs the `vpk` .NET tool):
+
+```powershell
+powershell -File tools/pack.ps1
+```
+
+The Setup.exe lands in `Releases/`. Auto-update only runs after that installer (or a later Velopack update) has been used; a raw `dotnet publish` exe does not.
 
 On Linux or macOS only the library tests can be built. The WinUI project needs the Windows SDK.
 

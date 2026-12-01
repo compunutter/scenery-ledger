@@ -23,6 +23,7 @@
             </StackPanel>
 
             <ToggleSwitch x:Name="StartupSwitch" Header="Scan when the app opens" Toggled="OnStartupToggled" />
+            <TextBlock x:Name="VersionText" TextWrapping="Wrap" Foreground="{StaticResource LedgerMutedBrush}" />
             <Button Content="Save and scan" Style="{StaticResource PrimaryButton}" Click="OnSave" HorizontalAlignment="Left" />
 
             <TextBlock x:Name="Detected" TextWrapping="Wrap" />
