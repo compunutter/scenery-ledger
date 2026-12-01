@@ -20,12 +20,34 @@ public sealed partial class SettingsPage : Page
         PackagesBox.Text = library.PackagesPath ?? "";
         GsxBox.Text = library.GsxPath ?? "";
         StartupSwitch.IsOn = library.ScanOnStartup;
-        VersionText.Text = $"Version {AppUpdates.DisplayVersion}. The installer checks GitHub for a newer release when the app starts and restarts if one is found.";
+        VersionText.Text = VersionLine();
+        AppUpdates.StatusChanged += OnUpdateStatus;
         var install = App.Session.Install;
         Detected.Text = install is null
             ? "No scan yet. Save and scan to detect the MSFS 2024 edition."
             : $"Edition: {install.Edition}\nPackages: {install.PackagesRoot ?? "not found"}\nStreamed: {install.StreamedRoot ?? "not found"}\nGSX: {install.GsxRoot ?? "not found"}\nUserCfg.opt: {install.UserCfgPath ?? "not found"}";
         _ready = true;
+    }
+
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        AppUpdates.StatusChanged -= OnUpdateStatus;
+    }
+
+    private void OnUpdateStatus(string message)
+    {
+        DispatcherQueue.TryEnqueue(() => VersionText.Text = VersionLine());
+    }
+
+    private static string VersionLine()
+    {
+        var status = string.IsNullOrWhiteSpace(AppUpdates.Status) ? "Checking GitHub for a newer release when the app starts." : AppUpdates.Status;
+        return $"Version {AppUpdates.DisplayVersion}. {status}";
+    }
+
+    private async void OnCheckUpdates(object sender, RoutedEventArgs e)
+    {
+        await AppUpdates.ApplyOnStartupAsync();
     }
 
     private void OnStartupToggled(object sender, RoutedEventArgs e)

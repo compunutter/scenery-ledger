@@ -25,7 +25,7 @@
     <PublishTrimmed>false</PublishTrimmed>
     <ApplicationTitle>Scenery Ledger</ApplicationTitle>
     <Description>MSFS 2024 scenery and GSX library.</Description>
-    <Version>0.1.8</Version>
+    <Version>0.1.9</Version>
     <ApplicationIcon>Assets\SceneryLedger.ico</ApplicationIcon>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <StartupObject>SceneryLedger.Program</StartupObject>

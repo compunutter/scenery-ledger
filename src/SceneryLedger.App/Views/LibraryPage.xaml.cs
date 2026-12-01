@@ -30,6 +30,9 @@ public sealed partial class LibraryPage : Page
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         App.Session.LibraryChanged += OnLibraryChanged;
+        AppUpdates.StatusChanged += OnUpdateStatus;
+        if (!string.IsNullOrWhiteSpace(AppUpdates.Status))
+            ShowUpdateStatus(AppUpdates.Status);
         if (RegionBox.Items.Count == 0)
         {
             RegionBox.Items.Add("All regions");
@@ -46,11 +49,25 @@ public sealed partial class LibraryPage : Page
     protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         App.Session.LibraryChanged -= OnLibraryChanged;
+        AppUpdates.StatusChanged -= OnUpdateStatus;
         if (_hooked is not null)
             _hooked.PropertyChanged -= OnRowEdited;
     }
 
     private void OnLibraryChanged(object? sender, EventArgs e) => ApplyFilter(fromScan: true);
+
+    private void OnUpdateStatus(string message) => DispatcherQueue.TryEnqueue(() => ShowUpdateStatus(message));
+
+    private void ShowUpdateStatus(string message)
+    {
+        Notice.Title = "Updates";
+        Notice.Message = message;
+        Notice.Severity = message.StartsWith("Update check failed", StringComparison.Ordinal)
+            || message.StartsWith("This copy was not installed", StringComparison.Ordinal)
+            ? InfoBarSeverity.Warning
+            : InfoBarSeverity.Informational;
+        Notice.IsOpen = true;
+    }
 
     private async void OnScan(object sender, RoutedEventArgs e)
     {
