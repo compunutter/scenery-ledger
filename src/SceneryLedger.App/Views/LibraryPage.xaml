@@ -4,7 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:SceneryLedger"
-    Background="{StaticResource LedgerPageBrush}">
+    Background="{StaticResource LedgerPageBrush}"
+    KeyboardAcceleratorPlacementMode="Hidden">
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F5" Invoked="OnScanAccelerator" />
     </Page.KeyboardAccelerators>
@@ -39,7 +40,7 @@
                 </StackPanel>
                 <Button Content="Add airport" Click="OnAddAirport" Padding="12,7" />
                 <Button Content="Export" Click="OnExport" Padding="12,7" />
-                <Button x:Name="ScanButton" Content="Scan" Style="{StaticResource PrimaryButton}" Click="OnScan" />
+                <Button x:Name="ScanButton" Content="Scan" Style="{StaticResource PrimaryButton}" Click="OnScan" ToolTipService.ToolTip="Scan the scenery library and GSX profiles (F5)." />
             </StackPanel>
         </Grid>
 

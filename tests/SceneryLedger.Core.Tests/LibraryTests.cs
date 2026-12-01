@@ -310,6 +310,70 @@ public class LibraryTests
     }
 
     [Fact]
+    public void Split_folders_from_the_same_developer_collapse_to_one_airport()
+    {
+        var root = Temp();
+        WritePackage(
+            Path.Combine(root, "Community", "vcf-ehle-aerial-imagery"),
+            "Lelystad imagery",
+            "Neutrino",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EHLE.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "vcf-ehle-runways"),
+            "Lelystad runways",
+            "neutrino",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EHLE.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "pilotplus-airport-eggd-bristol"),
+            "Bristol",
+            "Pilot Plus",
+            "1.0.1",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGGD.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "zzz-eggd-bristolinternational-static-removal"),
+            "Bristol static removal",
+            "GamerClark",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGGD.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "flightbeam-kden"),
+            "Denver",
+            "Flightbeam",
+            "2.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/KDEN.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "orbx-kden"),
+            "Denver",
+            "Orbx",
+            "3.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/KDEN.bgl","size":1,"date":1}]}""");
+
+        var output = LibraryScanner.Scan(new UserLibrary { PackagesPath = root }, Temp(), Temp(), Catalog);
+
+        var lelystad = Assert.Single(output.Rows, row => row.Icao == "EHLE");
+        Assert.Contains("vcf-ehle", lelystad.PackagePath, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("neutrino", lelystad.Developer, StringComparison.OrdinalIgnoreCase);
+        Assert.True(
+            lelystad.Notes.Contains("vcf-ehle-aerial-imagery", StringComparison.OrdinalIgnoreCase)
+            || lelystad.Notes.Contains("vcf-ehle-runways", StringComparison.OrdinalIgnoreCase));
+
+        var bristol = Assert.Single(output.Rows, row => row.Icao == "EGGD");
+        Assert.Contains("pilotplus-airport-eggd-bristol", bristol.PackagePath);
+        Assert.Equal("Pilot Plus", bristol.Developer);
+        Assert.Equal("1.0.1", bristol.Version);
+        Assert.Contains("static-removal", bristol.Notes, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, output.Rows.Count(row => row.Icao == "KDEN"));
+    }
+
+    [Fact]
     public void Invalid_utf8_in_a_manifest_does_not_abort_the_scan()
     {
         var root = Temp();

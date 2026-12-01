@@ -94,30 +94,8 @@ public static class LibraryMerger
 
         foreach (var icaoGroup in hits.GroupBy(hit => hit.Icao, StringComparer.Ordinal))
         {
-            var pending = icaoGroup.ToList();
-            var used = new bool[pending.Count];
-            for (var i = 0; i < pending.Count; i++)
+            foreach (var cluster in GroupPackages(icaoGroup.ToList(), icaoGroup.Key))
             {
-                if (used[i])
-                    continue;
-                var cluster = new List<InstalledPackage> { pending[i].Package };
-                used[i] = true;
-                var grew = true;
-                while (grew)
-                {
-                    grew = false;
-                    for (var j = 0; j < pending.Count; j++)
-                    {
-                        if (used[j])
-                            continue;
-                        if (!cluster.Any(existing => SameProduct(existing, pending[j].Package)))
-                            continue;
-                        cluster.Add(pending[j].Package);
-                        used[j] = true;
-                        grew = true;
-                    }
-                }
-
                 var code = icaoGroup.Key;
                 covered.Add(code);
                 gsxByIcao.TryGetValue(code, out var gsx);
@@ -161,11 +139,15 @@ public static class LibraryMerger
         AirportCatalog catalog)
     {
         var primary = cluster
-            .OrderBy(package => LoadOrderPrefix.IsMatch(package.FolderName) ? 1 : 0)
+            .OrderBy(package => IsSupportPackage(package.FolderName) ? 1 : 0)
+            .ThenBy(package => LoadOrderPrefix.IsMatch(package.FolderName) ? 1 : 0)
             .ThenByDescending(package => ParseVersion(package.Version))
             .ThenBy(package => package.FolderName, StringComparer.OrdinalIgnoreCase)
             .First();
-        var version = cluster
+        var versionSource = cluster.Where(package => !IsSupportPackage(package.FolderName)).ToList();
+        if (versionSource.Count == 0)
+            versionSource = cluster.ToList();
+        var version = versionSource
             .OrderByDescending(package => ParseVersion(package.Version))
             .Select(package => package.Version)
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? "";
@@ -229,7 +211,64 @@ public static class LibraryMerger
             .ToList();
     }
 
-    private static bool SameProduct(InstalledPackage left, InstalledPackage right)
+    private static List<List<InstalledPackage>> GroupPackages(List<(InstalledPackage Package, string Icao)> pending, string icao)
+    {
+        var clusters = new List<List<InstalledPackage>>();
+        var used = new bool[pending.Count];
+        for (var i = 0; i < pending.Count; i++)
+        {
+            if (used[i])
+                continue;
+            var cluster = new List<InstalledPackage> { pending[i].Package };
+            used[i] = true;
+            var grew = true;
+            while (grew)
+            {
+                grew = false;
+                for (var j = 0; j < pending.Count; j++)
+                {
+                    if (used[j])
+                        continue;
+                    if (!cluster.Any(existing => SameProduct(existing, pending[j].Package, icao)))
+                        continue;
+                    cluster.Add(pending[j].Package);
+                    used[j] = true;
+                    grew = true;
+                }
+            }
+
+            clusters.Add(cluster);
+        }
+
+        var supports = clusters.Where(cluster => cluster.All(package => IsSupportPackage(package.FolderName))).ToList();
+        foreach (var support in supports)
+        {
+            var source = support[0].Source;
+            var hosts = clusters
+                .Where(cluster => !ReferenceEquals(cluster, support)
+                    && cluster.Any(package => !IsSupportPackage(package.FolderName))
+                    && cluster.Any(package => string.Equals(package.Source, source, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (hosts.Count != 1)
+                continue;
+            hosts[0].AddRange(support);
+            clusters.Remove(support);
+        }
+
+        return clusters;
+    }
+
+    private static bool IsSupportPackage(string folderName)
+    {
+        var name = folderName.ToLowerInvariant();
+        return name.Contains("static-removal", StringComparison.Ordinal)
+            || name.Contains("staticremoval", StringComparison.Ordinal)
+            || name.Contains("remove-static", StringComparison.Ordinal)
+            || name.Contains("removestatic", StringComparison.Ordinal)
+            || name.Contains("exclusion", StringComparison.Ordinal);
+    }
+
+    private static bool SameProduct(InstalledPackage left, InstalledPackage right, string icao)
     {
         if (string.Equals(left.FolderPath, right.FolderPath, StringComparison.OrdinalIgnoreCase))
             return true;
@@ -244,8 +283,26 @@ public static class LibraryMerger
             return true;
         if (!SameCreator(left.Creator, right.Creator))
             return false;
-        return leftKey.StartsWith(rightKey + "-", StringComparison.Ordinal)
-            || rightKey.StartsWith(leftKey + "-", StringComparison.Ordinal);
+        if (leftKey.StartsWith(rightKey + "-", StringComparison.Ordinal)
+            || rightKey.StartsWith(leftKey + "-", StringComparison.Ordinal))
+            return true;
+        return SharesProductPrefix(leftKey, rightKey, icao);
+    }
+
+    private static bool SharesProductPrefix(string left, string right, string icao)
+    {
+        var code = icao.ToLowerInvariant();
+        var limit = Math.Min(left.Length, right.Length);
+        var index = 0;
+        while (index < limit && left[index] == right[index])
+            index++;
+        if (index == 0)
+            return false;
+        var hyphen = left.LastIndexOf('-', index - 1);
+        if (hyphen < 0)
+            return false;
+        var prefix = left[..hyphen];
+        return prefix.Contains(code, StringComparison.Ordinal);
     }
 
     private static string ProductKey(string folderName)

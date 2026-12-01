@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.5](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.5) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.6](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.6) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 ## What a scan fills in
 
@@ -79,7 +79,7 @@ Then rebuild. Airports added to the world after this snapshot still show up when
 - Premium is a guess. Override it when the guess is wrong; clearing the value back to the guess drops the override.
 - A Community junction or symlink is labelled “Update via Contrail”. A folder you linked yourself gets the same note.
 - A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped.
-- Two Community folders for one airport are shown once when the names match after a `zzz-` or `00-` load-order prefix is removed, or when one name extends the other and the developer is the same. The row keeps the folder without that prefix.
+- Two Community folders for one airport are shown once when they are the same product: the names match after a `zzz-` or `00-` load-order prefix is removed, one name extends the other, or the same developer used a shared name such as `vcf-ehle-runways` and `vcf-ehle-aerial-imagery`. A static-removal or exclusion folder is folded into the airport it supports when there is only one. Different products for the same ICAO stay separate. The row keeps the main folder.
 - A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder.
 - Official packages are read, never written.
 - GSX ini files are not filtered into 2020-only versus 2024-only profiles.
