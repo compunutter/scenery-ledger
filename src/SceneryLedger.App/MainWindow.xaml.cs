@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using SceneryLedger.Views;
 using Windows.Graphics;
 
@@ -25,30 +24,15 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(typeof(LibraryPage));
     }
 
-    private bool _syncingNav;
-
     public void ShowLibrary()
     {
-        _syncingNav = true;
-        foreach (var item in Nav.MenuItems)
-        {
-            if (item is NavigationViewItem navItem && navItem.Tag as string == "library")
-                Nav.SelectedItem = navItem;
-        }
-
-        _syncingNav = false;
-        if (ContentFrame.CanGoBack)
-            ContentFrame.GoBack();
-        else if (ContentFrame.CurrentSourcePageType != typeof(LibraryPage))
+        if (ContentFrame.CurrentSourcePageType != typeof(LibraryPage))
             ContentFrame.Navigate(typeof(LibraryPage));
     }
 
-    private void OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    public void ShowSettings()
     {
-        if (_syncingNav)
-            return;
-        var page = args.IsSettingsInvoked ? typeof(SettingsPage) : typeof(LibraryPage);
-        if (ContentFrame.CurrentSourcePageType != page)
-            ContentFrame.Navigate(page);
+        if (ContentFrame.CurrentSourcePageType != typeof(SettingsPage))
+            ContentFrame.Navigate(typeof(SettingsPage));
     }
 }

@@ -74,6 +74,12 @@ public sealed partial class SettingsPage : Page
 
     private void OnClearGsx(object sender, RoutedEventArgs e) => GsxBox.Text = "";
 
+    private void OnBack(object sender, RoutedEventArgs e)
+    {
+        if (App.MainAppWindow is MainWindow window)
+            window.ShowLibrary();
+    }
+
     private async void OnSave(object sender, RoutedEventArgs e)
     {
         App.Session.SetPaths(PackagesBox.Text, GsxBox.Text);

@@ -40,6 +40,7 @@
                 </StackPanel>
                 <Button Content="Add airport" Click="OnAddAirport" Padding="12,7" />
                 <Button Content="Export" Click="OnExport" Padding="12,7" />
+                <Button Content="Settings" Click="OnSettings" Padding="12,7" />
                 <Button x:Name="ScanButton" Content="Scan" Style="{StaticResource PrimaryButton}" Click="OnScan" ToolTipService.ToolTip="Scan the scenery library and GSX profiles (F5)." />
             </StackPanel>
         </Grid>
@@ -49,6 +50,7 @@
                 <ColumnDefinition Width="280" />
                 <ColumnDefinition Width="150" />
                 <ColumnDefinition Width="160" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -67,7 +69,8 @@
             <ToggleButton x:Name="PremiumFilter" Grid.Column="3" Content="Premium" Click="OnToggleFilter" />
             <ToggleButton x:Name="GsxFilter" Grid.Column="4" Content="GSX" Click="OnToggleFilter" />
             <ToggleButton x:Name="MissingGsxFilter" Grid.Column="5" Content="No GSX" Click="OnToggleFilter" />
-            <TextBlock x:Name="CountText" Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource LedgerMutedBrush}" FontSize="12" />
+            <ToggleButton x:Name="CodeFFilter" Grid.Column="6" Content="Code F" Click="OnToggleFilter" ToolTipService.ToolTip="Only airports marked Code F Yes." />
+            <TextBlock x:Name="CountText" Grid.Column="7" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource LedgerMutedBrush}" FontSize="12" />
         </Grid>
 
         <InfoBar x:Name="Notice" Grid.Row="2" Margin="20,0,20,8" IsClosable="True" IsOpen="False" Severity="Informational" />

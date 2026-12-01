@@ -78,6 +78,12 @@ public sealed partial class LibraryPage : Page
         ScanButton.IsEnabled = true;
     }
 
+    private void OnSettings(object sender, RoutedEventArgs e)
+    {
+        if (App.MainAppWindow is MainWindow window)
+            window.ShowSettings();
+    }
+
     private void OnScanAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
@@ -150,6 +156,7 @@ public sealed partial class LibraryPage : Page
         var premiumOnly = PremiumFilter.IsChecked == true;
         var gsxOnly = GsxFilter.IsChecked == true;
         var missingGsx = MissingGsxFilter.IsChecked == true;
+        var codeFOnly = CodeFFilter.IsChecked == true;
 
         var filtered = session.Rows.Where(row =>
         {
@@ -169,6 +176,8 @@ public sealed partial class LibraryPage : Page
             if (gsxOnly && !row.Gsx)
                 return false;
             if (missingGsx && (row.Gsx || !row.HasPackage))
+                return false;
+            if (codeFOnly && !row.CodeF.Equals("Yes", StringComparison.OrdinalIgnoreCase))
                 return false;
             return true;
         }).ToList();

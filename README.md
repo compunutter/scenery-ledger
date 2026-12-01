@@ -6,9 +6,9 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.9](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.9) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.10](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.10) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
-The installer puts **Scenery Ledger** on the desktop and in the Start menu, with the app icon. Installed copies check GitHub for a newer release when they start, download it in the background, and restart into it. If 0.1.7 is already installed, opening it should update itself to this version. The library file stays in `%LOCALAPPDATA%\SceneryLedger\library.json`. A zip of the raw program is still attached for a portable run without updates.
+The installer puts **Scenery Ledger** on the desktop and in the Start menu, with the app icon. Installed copies check GitHub for a newer release when they start, download it in the background, and restart into it. The library file stays in `%LOCALAPPDATA%\SceneryLedger\library.json`. A zip of the raw program is still attached for a portable run without updates.
 
 ## What a scan fills in
 
@@ -47,7 +47,7 @@ Aircraft profiles under `%APPDATA%\Virtuali\Airplanes` are ignored. `presets.ini
 
 ## Map
 
-The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. Markers are coloured by premium, GSX and wishlist, and nearby airports are clustered. Hovering a marker shows the airport. Clicking it selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
+The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. A diamond means a GSX profile is installed, and a circle means it is not. Amber means premium, and slate means it is not. Not installed airports stay pale grey. Nearby airports are clustered. Hovering a marker shows the airport. Clicking it selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
 
 ## Build
 

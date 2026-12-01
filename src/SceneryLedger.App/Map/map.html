@@ -13,7 +13,12 @@
       box-shadow: 0 8px 20px rgba(16, 24, 40, .08);
     }
     .legend div { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-    .swatch { width: 10px; height: 10px; border-radius: 99px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+    .swatch { width: 10px; height: 10px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.12); flex: none; }
+    .swatch.circle { border-radius: 99px; }
+    .swatch.diamond { width: 8px; height: 8px; margin: 1px 2px; transform: rotate(45deg); border-radius: 1px; }
+    .swatch.scenery { background: #2C3E50; }
+    .swatch.premium { background: #C47B00; }
+    .swatch.missing { background: #98A2B3; }
     .maplibregl-popup-content { padding: 10px 12px; line-height: 1.35; font-family: "Segoe UI", sans-serif; font-size: 13px; color: #18202a; }
     .maplibregl-popup-content b { font-family: Consolas, monospace; }
     .maplibregl-ctrl-attrib { font-size: 11px; }
@@ -26,11 +31,11 @@
 <body>
   <div id="map"></div>
   <div class="legend">
-    <div><span class="swatch" style="background:#143C6E"></span>Premium and GSX</div>
-    <div><span class="swatch" style="background:#0F7A5A"></span>GSX</div>
-    <div><span class="swatch" style="background:#B86E00"></span>Premium</div>
-    <div><span class="swatch" style="background:#5C6B7A"></span>Scenery</div>
-    <div><span class="swatch" style="background:#98A2B3"></span>Not installed</div>
+    <div><span class="swatch circle scenery"></span>Scenery</div>
+    <div><span class="swatch diamond scenery"></span>GSX</div>
+    <div><span class="swatch circle premium"></span>Premium</div>
+    <div><span class="swatch diamond premium"></span>Premium and GSX</div>
+    <div><span class="swatch circle missing"></span>Not installed</div>
   </div>
   <div id="status">Map tiles or the map library could not be loaded.</div>
   <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
@@ -66,12 +71,10 @@
         status.textContent = "Could not load the map. Check the network connection.";
       });
 
-      function colour(airport) {
+      function markerColour(airport) {
         if (airport.wishlist) return "#98A2B3";
-        if (airport.premium && airport.gsx) return "#143C6E";
-        if (airport.gsx) return "#0F7A5A";
-        if (airport.premium) return "#B86E00";
-        return "#5C6B7A";
+        if (airport.premium) return "#C47B00";
+        return "#2C3E50";
       }
 
       function escapeHtml(value) {
@@ -89,6 +92,7 @@
       function popupHtml(airport) {
         const lines = [`<b>${escapeHtml(airport.icao)}</b> ${escapeHtml(airport.name)}`];
         if (airport.developer) lines.push(escapeHtml(airport.developer) + (airport.version ? " · " + escapeHtml(airport.version) : ""));
+        lines.push(airport.premium ? "Premium" : "Not premium");
         lines.push(airport.gsx ? "GSX profile installed" : "No GSX profile");
         if (airport.notes) lines.push(escapeHtml(airport.notes));
         return lines.join("<br>");
@@ -100,7 +104,13 @@
           features: airports.filter((airport) => typeof airport.lat === "number" && typeof airport.lon === "number").map((airport) => ({
             type: "Feature",
             id: airport.key,
-            properties: { key: airport.key, colour: colour(airport) },
+            properties: {
+              key: airport.key,
+              colour: markerColour(airport),
+              gsx: !!airport.gsx,
+              premium: !!airport.premium,
+              wishlist: !!airport.wishlist
+            },
             geometry: { type: "Point", coordinates: [airport.lon, airport.lat] }
           }))
         };
@@ -179,6 +189,34 @@
           clusterMaxZoom: 12
         });
         map.addSource("selected", { type: "geojson", data: empty });
+        const diamond = document.createElement("canvas");
+        diamond.width = 32;
+        diamond.height = 32;
+        const pen = diamond.getContext("2d");
+        pen.fillStyle = "#000";
+        pen.beginPath();
+        pen.moveTo(16, 1);
+        pen.lineTo(31, 16);
+        pen.lineTo(16, 31);
+        pen.lineTo(1, 16);
+        pen.closePath();
+        pen.fill();
+        map.addImage("diamond", pen.getImageData(0, 0, 32, 32), { sdf: true });
+        const markerColour = ["case",
+          ["==", ["get", "wishlist"], true], "#98A2B3",
+          ["==", ["get", "premium"], true], "#C47B00",
+          "#2C3E50"];
+        map.addLayer({
+          id: "selected",
+          type: "circle",
+          source: "selected",
+          paint: {
+            "circle-radius": 13,
+            "circle-color": "rgba(20, 60, 110, 0.10)",
+            "circle-stroke-width": 3,
+            "circle-stroke-color": "#143C6E"
+          }
+        });
         map.addLayer({
           id: "clusters",
           type: "circle",
@@ -207,23 +245,29 @@
           id: "points",
           type: "circle",
           source: "airports",
-          filter: ["!", ["has", "point_count"]],
+          filter: ["all", ["!", ["has", "point_count"]], ["!", ["get", "gsx"]]],
           paint: {
             "circle-radius": 6,
-            "circle-color": ["get", "colour"],
+            "circle-color": markerColour,
             "circle-stroke-width": 2,
             "circle-stroke-color": "#ffffff"
           }
         });
         map.addLayer({
-          id: "selected",
-          type: "circle",
-          source: "selected",
+          id: "gsx-points",
+          type: "symbol",
+          source: "airports",
+          filter: ["all", ["!", ["has", "point_count"]], ["get", "gsx"]],
+          layout: {
+            "icon-image": "diamond",
+            "icon-size": 0.52,
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true
+          },
           paint: {
-            "circle-radius": 11,
-            "circle-color": "rgba(20, 60, 110, 0.12)",
-            "circle-stroke-width": 3,
-            "circle-stroke-color": "#143C6E"
+            "icon-color": markerColour,
+            "icon-halo-color": "#ffffff",
+            "icon-halo-width": 2
           }
         });
 
@@ -235,14 +279,16 @@
             map.easeTo({ center, zoom });
           }).catch(() => {});
         });
-        map.on("click", "points", (event) => {
+        function choose(event) {
           const feature = event.features && event.features[0];
           if (!feature) return;
           const key = feature.properties.key;
           select(key, false);
           if (window.chrome && window.chrome.webview)
             window.chrome.webview.postMessage({ type: "select", key });
-        });
+        }
+        map.on("click", "points", choose);
+        map.on("click", "gsx-points", choose);
         let hideTimer = null;
         const popupElement = () => popup.getElement();
         function armHide() {
@@ -261,10 +307,12 @@
             element.addEventListener("mouseleave", armHide);
           }
         }
-        map.on("mouseenter", "points", showHover);
-        map.on("mousemove", "points", showHover);
-        map.on("mouseleave", "points", armHide);
-        for (const layer of ["clusters", "points"]) {
+        for (const layer of ["points", "gsx-points"]) {
+          map.on("mouseenter", layer, showHover);
+          map.on("mousemove", layer, showHover);
+          map.on("mouseleave", layer, armHide);
+        }
+        for (const layer of ["clusters", "points", "gsx-points"]) {
           map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
           map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
         }
