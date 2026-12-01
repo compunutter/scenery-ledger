@@ -88,7 +88,8 @@ jobs:
             "pack", "-u", "SceneryLedger.App", "-v", $version, "-p", "publish",
             "-e", "SceneryLedger.App.exe", "-r", "win-x64", "-o", "Releases",
             "--packTitle", "Scenery Ledger", "--packAuthors", "Scenery Ledger",
-            "--shortcuts", "StartMenuRoot"
+            "--shortcuts", "Desktop,StartMenuRoot",
+            "--icon", "src/SceneryLedger.App/Assets/SceneryLedger.ico"
           )
           if (Test-Path $notes) { $pack += @("--releaseNotes", $notes) }
           vpk @pack

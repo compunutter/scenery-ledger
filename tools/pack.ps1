@@ -35,7 +35,8 @@ $packArgs = @(
     "-o", $OutputDir,
     "--packTitle", "Scenery Ledger",
     "--packAuthors", "Scenery Ledger",
-    "--shortcuts", "StartMenuRoot"
+    "--shortcuts", "Desktop,StartMenuRoot",
+    "--icon", "src/SceneryLedger.App/Assets/SceneryLedger.ico"
 )
 if (Test-Path $notes) {
     $packArgs += @("--releaseNotes", $notes)

@@ -13,6 +13,9 @@ public sealed partial class MainWindow : Window
         try
         {
             AppWindow.Resize(new SizeInt32(1440, 920));
+            var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "SceneryLedger.ico");
+            if (File.Exists(icon))
+                AppWindow.SetIcon(icon);
         }
         catch (Exception)
         {
