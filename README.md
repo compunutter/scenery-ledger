@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.4](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.4) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.5](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.5) is one self-contained 64-bit program. Unzip it with Explorer and run `SceneryLedger.App.exe`. It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 ## What a scan fills in
 
@@ -45,7 +45,7 @@ Aircraft profiles under `%APPDATA%\Virtuali\Airplanes` are ignored. `presets.ini
 
 ## Map
 
-The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. Markers are coloured by premium, GSX and wishlist, and nearby airports are clustered. Clicking a marker selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
+The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. Markers are coloured by premium, GSX and wishlist, and nearby airports are clustered. Hovering a marker shows the airport. Clicking it selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
 
 ## Build
 
@@ -79,6 +79,8 @@ Then rebuild. Airports added to the world after this snapshot still show up when
 - Premium is a guess. Override it when the guess is wrong; clearing the value back to the guess drops the override.
 - A Community junction or symlink is labelled “Update via Contrail”. A folder you linked yourself gets the same note.
 - A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped.
+- Two Community folders for one airport are shown once when the names match after a `zzz-` or `00-` load-order prefix is removed, or when one name extends the other and the developer is the same. The row keeps the folder without that prefix.
+- A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder.
 - Official packages are read, never written.
 - GSX ini files are not filtered into 2020-only versus 2024-only profiles.
 - The Windows build of this repository is what produces the app. The scanner tests do not compile the WinUI project.

@@ -55,7 +55,7 @@
       let selected = null;
       let fitted = false;
       let ready = false;
-      const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 14, maxWidth: "280px" });
+      const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: false, offset: 14, maxWidth: "280px", focusAfterOpen: false });
       const empty = { type: "FeatureCollection", features: [] };
 
       map.on("error", (event) => {
@@ -240,10 +240,30 @@
           if (!feature) return;
           const key = feature.properties.key;
           select(key, false);
-          showPopup(airportsByKey.get(key));
           if (window.chrome && window.chrome.webview)
             window.chrome.webview.postMessage({ type: "select", key });
         });
+        let hideTimer = null;
+        const popupElement = () => popup.getElement();
+        function armHide() {
+          clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => popup.remove(), 180);
+        }
+        function showHover(event) {
+          const feature = event.features && event.features[0];
+          if (!feature) return;
+          clearTimeout(hideTimer);
+          showPopup(airportsByKey.get(feature.properties.key));
+          const element = popupElement();
+          if (element && !element.dataset.bound) {
+            element.dataset.bound = "1";
+            element.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+            element.addEventListener("mouseleave", armHide);
+          }
+        }
+        map.on("mouseenter", "points", showHover);
+        map.on("mousemove", "points", showHover);
+        map.on("mouseleave", "points", armHide);
         for (const layer of ["clusters", "points"]) {
           map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
           map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });

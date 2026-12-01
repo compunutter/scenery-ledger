@@ -233,6 +233,83 @@ public class LibraryTests
     }
 
     [Fact]
+    public void A_gsx_profile_inside_another_package_does_not_claim_that_airport()
+    {
+        var root = Temp();
+        var gsx = Path.Combine(root, "GSX");
+        Directory.CreateDirectory(gsx);
+        WritePackage(
+            Path.Combine(root, "Community", "inibuilds-airport-kmke-milwaukee"),
+            "Milwaukee",
+            "iniBuilds",
+            "1.0.1",
+            "SCENERY",
+            """
+            {"content":[
+              {"path":"scenery/KMKE.bgl","size":1,"date":1},
+              {"path":"gsx/eghi-inibuilds.ini","size":1,"date":1},
+              {"path":"texture/EGHI_albedo.png","size":1,"date":1}
+            ]}
+            """);
+        File.WriteAllText(Path.Combine(gsx, "eghi-inibuilds.ini"), "[general]\r\nicao = EGHI\r\n");
+
+        var output = LibraryScanner.Scan(new UserLibrary { PackagesPath = root, GsxPath = gsx }, Temp(), Temp(), Catalog);
+        var milwaukee = Assert.Single(output.Rows, row => row.Icao == "KMKE");
+        Assert.Contains("milwaukee", milwaukee.PackagePath, StringComparison.OrdinalIgnoreCase);
+        var southampton = Assert.Single(output.Rows, row => row.Icao == "EGHI");
+        Assert.Equal("GSX", southampton.Source);
+        Assert.Equal("", southampton.PackagePath);
+        Assert.True(southampton.Gsx);
+    }
+
+    [Fact]
+    public void Load_order_folders_for_the_same_scenery_collapse_to_one_row()
+    {
+        var root = Temp();
+        WritePackage(
+            Path.Combine(root, "Community", "vbcorp-airport-lfat-Le-Touquet"),
+            "Le Touquet",
+            "Vincent Bazillio",
+            "4.1.2",
+            "SCENERY",
+            """{"content":[{"path":"scenery/LFAT.bgl","size":1,"date":1}]}""",
+            extraFiles: new Dictionary<string, string>
+            {
+                ["readme.url"] = "https://sketchfab.com/3d-models/le-touquet",
+            });
+        WritePackage(
+            Path.Combine(root, "Community", "zzz-vbcorp-airport-lfat-le-touquet"),
+            "Le Touquet",
+            "Vincent Bazillio",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/LFAT.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "flightbeam-kden"),
+            "Denver",
+            "Flightbeam",
+            "2.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/KDEN.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Official", "asobo-airport-kden-denver"),
+            "Denver",
+            "Asobo",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/KDEN.bgl","size":1,"date":1}]}""");
+
+        var output = LibraryScanner.Scan(new UserLibrary { PackagesPath = root }, Temp(), Temp(), Catalog);
+        var touquet = Assert.Single(output.Rows, row => row.Icao == "LFAT");
+        Assert.Contains("vbcorp-airport-lfat-Le-Touquet", touquet.PackagePath);
+        Assert.DoesNotContain("zzz-", touquet.PackagePath);
+        Assert.Equal("4.1.2", touquet.Version);
+        Assert.Contains("sketchfab.com", touquet.Url, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("zzz-vbcorp-airport-lfat-le-touquet", touquet.Notes);
+        Assert.Equal(2, output.Rows.Count(row => row.Icao == "KDEN"));
+    }
+
+    [Fact]
     public void Invalid_utf8_in_a_manifest_does_not_abort_the_scan()
     {
         var root = Temp();

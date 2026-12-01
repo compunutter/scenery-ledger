@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using SceneryLedger.Core.Catalog;
 using SceneryLedger.Core.Scanning;
 
@@ -84,16 +85,44 @@ public static class LibraryMerger
 
         var rows = new List<AirportRow>();
         var covered = new HashSet<string>(StringComparer.Ordinal);
-
+        var hits = new List<(InstalledPackage Package, string Icao)>();
         foreach (var package in packages)
         {
             foreach (var icao in package.Icaos)
+                hits.Add((package, icao.ToUpperInvariant()));
+        }
+
+        foreach (var icaoGroup in hits.GroupBy(hit => hit.Icao, StringComparer.Ordinal))
+        {
+            var pending = icaoGroup.ToList();
+            var used = new bool[pending.Count];
+            for (var i = 0; i < pending.Count; i++)
             {
-                var code = icao.ToUpperInvariant();
+                if (used[i])
+                    continue;
+                var cluster = new List<InstalledPackage> { pending[i].Package };
+                used[i] = true;
+                var grew = true;
+                while (grew)
+                {
+                    grew = false;
+                    for (var j = 0; j < pending.Count; j++)
+                    {
+                        if (used[j])
+                            continue;
+                        if (!cluster.Any(existing => SameProduct(existing, pending[j].Package)))
+                            continue;
+                        cluster.Add(pending[j].Package);
+                        used[j] = true;
+                        grew = true;
+                    }
+                }
+
+                var code = icaoGroup.Key;
                 covered.Add(code);
                 gsxByIcao.TryGetValue(code, out var gsx);
-                var bundled = package.BundledGsx.Contains(code, StringComparer.OrdinalIgnoreCase);
-                rows.Add(BuildPackageRow(package, code, gsx, bundled, library, catalog));
+                var bundled = cluster.Any(package => package.BundledGsx.Contains(code, StringComparer.OrdinalIgnoreCase));
+                rows.Add(BuildPackageRow(cluster, code, gsx, bundled, library, catalog));
             }
         }
 
@@ -121,52 +150,138 @@ public static class LibraryMerger
             .ToList();
     }
 
+    private static readonly Regex LoadOrderPrefix = new(@"^(?:z{2,}|0+)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static AirportRow BuildPackageRow(
-        InstalledPackage package,
+        IReadOnlyList<InstalledPackage> cluster,
         string icao,
         List<GsxProfile>? gsx,
         bool bundled,
         UserLibrary library,
         AirportCatalog catalog)
     {
-        var key = RowKeys.Package(package.FolderPath, icao);
-        var builtIn = package.Source is "Official" or "Streamed";
-        var autoNotes = package.Active == false
+        var primary = cluster
+            .OrderBy(package => LoadOrderPrefix.IsMatch(package.FolderName) ? 1 : 0)
+            .ThenByDescending(package => ParseVersion(package.Version))
+            .ThenBy(package => package.FolderName, StringComparer.OrdinalIgnoreCase)
+            .First();
+        var version = cluster
+            .OrderByDescending(package => ParseVersion(package.Version))
+            .Select(package => package.Version)
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? "";
+        var url = !string.IsNullOrWhiteSpace(primary.Url)
+            ? primary.Url
+            : cluster.Select(package => package.Url).FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+        var companions = cluster
+            .Where(package => !string.Equals(package.FolderPath, primary.FolderPath, StringComparison.OrdinalIgnoreCase))
+            .Select(package => package.FolderName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var key = RowKeys.Package(primary.FolderPath, icao);
+        var builtIn = primary.Source is "Official" or "Streamed";
+        var autoNotes = primary.Active == false
             ? "Disabled in Content Manager"
             : builtIn
                 ? "Built into MSFS"
-                : package.Linked
+                : primary.Linked
                     ? "Update via Contrail"
-                    : "";
-        var inferredPremium = PremiumHeuristic.Infer(package.Creator, package.FolderName, package.Url, package.Source);
+                    : companions.Count > 0
+                        ? "Also installed as " + string.Join(", ", companions)
+                        : "";
+        var inferredPremium = PremiumHeuristic.Infer(primary.Creator, primary.FolderName, url, primary.Source);
         catalog.TryGet(icao, out var info);
         var catalogueName = info is null ? "" : info.Name;
-        var autoName = catalogueName.Length > 0 ? catalogueName : NameCleaner.Clean(package.Title);
+        var autoName = catalogueName.Length > 0 ? catalogueName : NameCleaner.Clean(primary.Title);
         if (autoName.Length == 0)
             autoName = icao;
 
         return Compose(
             key,
+            ExtraEditKeys(cluster, primary, icao),
             icao,
             info,
             autoName,
-            package.Creator,
-            package.Version,
-            package.Url ?? "",
+            primary.Creator,
+            version,
+            url ?? "",
             autoNotes,
-            package.Source,
+            primary.Source,
             builtIn,
-            package.Linked,
-            package.Active == false,
+            primary.Linked,
+            primary.Active == false,
             wishlist: false,
             inferredPremium,
             gsx is { Count: > 0 },
             bundled,
             FormatProfiles(gsx),
-            package.FolderPath,
-            package.FolderName,
-            package.ContentType,
+            primary.FolderPath,
+            primary.FolderName,
+            primary.ContentType,
             library);
+    }
+
+    private static IReadOnlyList<string> ExtraEditKeys(IReadOnlyList<InstalledPackage> cluster, InstalledPackage primary, string icao)
+    {
+        return cluster
+            .Where(package => !string.Equals(package.FolderPath, primary.FolderPath, StringComparison.OrdinalIgnoreCase))
+            .Select(package => RowKeys.Package(package.FolderPath, icao))
+            .ToList();
+    }
+
+    private static bool SameProduct(InstalledPackage left, InstalledPackage right)
+    {
+        if (string.Equals(left.FolderPath, right.FolderPath, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!string.Equals(left.Source, right.Source, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var leftKey = ProductKey(left.FolderName);
+        var rightKey = ProductKey(right.FolderName);
+        if (leftKey.Length == 0 || rightKey.Length == 0)
+            return false;
+        if (string.Equals(leftKey, rightKey, StringComparison.Ordinal))
+            return true;
+        if (!SameCreator(left.Creator, right.Creator))
+            return false;
+        return leftKey.StartsWith(rightKey + "-", StringComparison.Ordinal)
+            || rightKey.StartsWith(leftKey + "-", StringComparison.Ordinal);
+    }
+
+    private static string ProductKey(string folderName)
+    {
+        var name = folderName.Trim().ToLowerInvariant();
+        for (var i = 0; i < 3; i++)
+        {
+            var stripped = LoadOrderPrefix.Replace(name, "", 1);
+            if (stripped == name)
+                break;
+            name = stripped;
+        }
+
+        return name;
+    }
+
+    private static bool SameCreator(string left, string right)
+    {
+        var a = LettersAndDigits(left);
+        var b = LettersAndDigits(right);
+        return a.Length > 0 && a == b;
+    }
+
+    private static string LettersAndDigits(string text)
+    {
+        var chars = text.Where(char.IsLetterOrDigit).ToArray();
+        return new string(chars).ToLowerInvariant();
+    }
+
+    private static Version ParseVersion(string text)
+    {
+        var clean = text.Trim();
+        var cut = clean.IndexOfAny(['-', ' ', '+']);
+        if (cut > 0)
+            clean = clean[..cut];
+        return Version.TryParse(clean, out var version) ? version : new Version(0, 0);
     }
 
     private static AirportRow BuildLooseRow(
@@ -182,6 +297,7 @@ public static class LibraryMerger
         var autoName = info?.Name ?? icao;
         return Compose(
             key,
+            [],
             icao,
             info,
             autoName,
@@ -206,6 +322,7 @@ public static class LibraryMerger
 
     private static AirportRow Compose(
         string key,
+        IReadOnlyList<string> extraEditKeys,
         string icao,
         AirportInfo? info,
         string autoName,
@@ -228,6 +345,17 @@ public static class LibraryMerger
         UserLibrary library)
     {
         library.Edits.TryGetValue(key, out var own);
+        if (own is null || own.IsEmpty)
+        {
+            foreach (var extra in extraEditKeys)
+            {
+                if (library.Edits.TryGetValue(extra, out var inheritedEdit) && !inheritedEdit.IsEmpty)
+                {
+                    own = inheritedEdit;
+                    break;
+                }
+            }
+        }
         library.Edits.TryGetValue(RowKeys.Wish(icao), out var wish);
         var inherited = key == RowKeys.Wish(icao) ? null : wish;
 

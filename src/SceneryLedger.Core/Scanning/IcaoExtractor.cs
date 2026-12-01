@@ -75,10 +75,13 @@ public static partial class IcaoExtractor
             var path = matches[i].Groups[1].Value.Replace('\\', '/');
             var slash = path.LastIndexOf('/');
             var file = slash >= 0 ? path[(slash + 1)..] : path;
+            if (!IsSceneryFile(file))
+                continue;
+
             var directory = slash >= 0 ? path[..slash] : "";
-            ConsiderToken(Stem(file), catalog, seen, found, exactOnlyUnknown: true);
+            ConsiderExact(Stem(file), catalog, seen, found);
             foreach (var segment in directory.Split('/', StringSplitOptions.RemoveEmptyEntries))
-                ConsiderToken(segment.ToUpperInvariant(), catalog, seen, found, exactOnlyUnknown: true);
+                ConsiderExact(segment.ToUpperInvariant(), catalog, seen, found);
         }
 
         return found;
@@ -91,23 +94,23 @@ public static partial class IcaoExtractor
         return dot >= 0 ? name[..dot] : name;
     }
 
-    private static void ConsiderToken(string piece, AirportCatalog catalog, HashSet<string> seen, List<string> found, bool exactOnlyUnknown)
+    private static bool IsSceneryFile(string file)
     {
-        if (piece.Length == 0)
-            return;
+        var extension = Path.GetExtension(file);
+        if (extension.Length == 0)
+            return true;
+        return extension.Equals(".bgl", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".xml", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".spb", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bin", StringComparison.OrdinalIgnoreCase);
+    }
 
+    private static void ConsiderExact(string piece, AirportCatalog catalog, HashSet<string> seen, List<string> found)
+    {
         if (piece.Length == 4)
-        {
             TryAdd(piece, catalog, seen, found, allowUnknown: true);
-            return;
-        }
-
-        var headLength = 0;
-        while (headLength < piece.Length && piece[headLength] is >= 'A' and <= 'Z')
-            headLength++;
-        if (headLength != 4 || headLength == piece.Length)
-            return;
-        TryAdd(piece[..4], catalog, seen, found, allowUnknown: !exactOnlyUnknown);
     }
 
     private static void TryAdd(string token, AirportCatalog catalog, HashSet<string> seen, List<string> found, bool allowUnknown)
