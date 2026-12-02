@@ -1,0 +1,1 @@
+Content Manager still lists some built-in airports under the MSFS 2020 name, such as fs20-asobo-airport-eddf-frankfurt, as well as the streamed folder fs24-asobo-airport-eddf-frankfurt. Those are now one row. A real second scenery, such as the Microsoft airport plus a Community one, is still marked Conflict. The packages-folder notice is no longer shown after a scan.

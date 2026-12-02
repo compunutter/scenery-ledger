@@ -97,6 +97,7 @@ public static partial class PackageScanner
     {
         var listed = ReadActivation(contentFiles);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenCanonical = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<InstalledPackage>();
         foreach (var (name, active) in listed)
         {
@@ -109,6 +110,8 @@ public static partial class PackageScanner
 
             var icaos = IcaoExtractor.FromText(name, catalog, allowUnknown: false);
             if (icaos.Count is 0 or > 4)
+                continue;
+            if (!seenCanonical.Add(CanonicalPackageName(name)))
                 continue;
 
             result.Add(new InstalledPackage
@@ -136,10 +139,10 @@ public static partial class PackageScanner
 
     private static bool AlreadyInstalled(string contentName, IReadOnlySet<string> installedFolderNames)
     {
-        var listed = StripCommunityPrefix(contentName);
+        var listed = CanonicalPackageName(contentName);
         foreach (var installed in installedFolderNames)
         {
-            var folder = StripCommunityPrefix(installed);
+            var folder = CanonicalPackageName(installed);
             if (folder.Length == 0 || listed.Length == 0)
                 continue;
             if (folder.Equals(listed, StringComparison.OrdinalIgnoreCase)
@@ -151,15 +154,30 @@ public static partial class PackageScanner
         return false;
     }
 
-    private static string StripCommunityPrefix(string name)
+    // Content Manager keeps the MSFS 2020 id (fs20-asobo-airport-eddf-frankfurt)
+    // beside the streamed MSFS 2024 folder (fs24-asobo-airport-eddf-frankfurt).
+    private static string CanonicalPackageName(string name)
     {
         var lower = name.Trim().ToLowerInvariant();
-        var head = PackageHead(lower);
-        if (!head.StartsWith("community", StringComparison.Ordinal))
-            return lower;
-        var dash = lower.IndexOf('-');
-        return dash > 0 ? lower[(dash + 1)..] : lower;
+        if (PackageHead(lower).StartsWith("community", StringComparison.Ordinal))
+        {
+            var dash = lower.IndexOf('-');
+            if (dash > 0)
+                lower = lower[(dash + 1)..];
+        }
+
+        if (IsSimGeneration(PackageHead(lower)))
+        {
+            var dash = lower.IndexOf('-');
+            if (dash > 0)
+                lower = lower[(dash + 1)..];
+        }
+
+        return lower;
     }
+
+    private static bool IsSimGeneration(string head) =>
+        head is "fs20" or "fs24" or "msfs2020" or "msfs2024";
 
     private static string PackageHead(string name)
     {

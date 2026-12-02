@@ -58,7 +58,6 @@ public static class InstallLocator
         {
             packages = packagesOverride;
             edition = "Custom";
-            notes.Add("Using the packages folder chosen in settings.");
             var detected = candidates.FirstOrDefault(c => Directory.Exists(c.Path));
             if (detected.Path is not null)
                 userCfg = MatchingCfg(detected.Edition, storeCfg, steamCfg);

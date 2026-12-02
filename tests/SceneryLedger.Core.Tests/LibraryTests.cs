@@ -669,6 +669,57 @@ public class LibraryTests
     }
 
     [Fact]
+    public void An_fs20_content_manager_name_matches_the_fs24_streamed_folder()
+    {
+        var root = Temp();
+        Directory.CreateDirectory(Path.Combine(root, "StreamedPackages", "fs24-asobo-airport-eddf-frankfurt"));
+        WritePackage(
+            Path.Combine(root, "Community", "sim-wings-airport-eddm-munich"),
+            "Munich",
+            "sim-wings",
+            "2.3.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDM.bgl","size":1,"date":1}]}""");
+        Directory.CreateDirectory(Path.Combine(root, "Official2024", "microsoft-airport-eddm-munich"));
+
+        var local = Temp();
+        var xbox = Path.Combine(local, "Packages", InstallLocator.StorePackageFamily, "LocalCache", "253327");
+        Directory.CreateDirectory(xbox);
+        File.WriteAllText(Path.Combine(xbox, "Content.xml"), """
+            <Content>
+              <Package name="fs20-asobo-airport-eddf-frankfurt" active="true"/>
+              <Package name="fs24-asobo-airport-eddf-frankfurt" active="true"/>
+              <Package name="fs20-asobo-airport-egll-london" active="true"/>
+              <Package name="fs24-asobo-airport-egll-london" active="true"/>
+            </Content>
+            """);
+
+        var output = LibraryScanner.Scan(
+            new UserLibrary { PackagesPath = root, GsxPath = Path.Combine(root, "missing-gsx") },
+            local,
+            Temp(),
+            Catalog);
+
+        var frankfurt = Assert.Single(output.Rows, row => row.Icao == "EDDF");
+        Assert.Equal("Streamed", frankfurt.Source);
+        Assert.Equal("Asobo Studio", frankfurt.Developer);
+        Assert.False(frankfurt.Conflict);
+        Assert.Contains("fs24-asobo-airport-eddf-frankfurt", frankfurt.PackagePath, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Content Manager", frankfurt.Notes);
+
+        var heathrow = Assert.Single(output.Rows, row => row.Icao == "EGLL");
+        Assert.Contains("Content Manager", heathrow.Notes);
+        Assert.False(heathrow.Conflict);
+
+        var munich = output.Rows.Where(row => row.Icao == "EDDM").ToList();
+        Assert.Equal(2, munich.Count);
+        Assert.All(munich, row => Assert.True(row.Conflict));
+        Assert.Contains(munich, row => row.Developer == "Microsoft");
+        Assert.Contains(munich, row => row.Developer == "sim-wings");
+        Assert.DoesNotContain(output.Warnings, warning => warning.Contains("packages folder chosen", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Edits_round_trip_through_the_library_file()
     {
         var path = Path.Combine(Temp(), "library.json");
