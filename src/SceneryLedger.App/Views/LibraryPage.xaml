@@ -66,6 +66,7 @@
             <ComboBox x:Name="RegionBox" Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="Region" SelectionChanged="OnComboChanged" IsEditable="False" IsTextSearchEnabled="False" />
             <ComboBox x:Name="SourceBox" Grid.Column="2" HorizontalAlignment="Stretch" SelectionChanged="OnComboChanged" IsEditable="False" IsTextSearchEnabled="False">
                 <ComboBoxItem Content="All sources" Tag="All" IsSelected="True" />
+                <ComboBoxItem Content="Addons" Tag="Addons" ToolTipService.ToolTip="Your packages, including third-party Official and Streamed. Asobo, Microsoft and Blackshark stay hidden unless they clash with one of yours." />
                 <ComboBoxItem Content="Community" Tag="Community" />
                 <ComboBoxItem Content="Official" Tag="Official" />
                 <ComboBoxItem Content="Streamed" Tag="Streamed" />
@@ -156,7 +157,7 @@
                                         <Border Visibility="{x:Bind Tag, Mode=OneWay, Converter={StaticResource NonEmpty}}" Background="#F4F6F8" BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
                                             <TextBlock Text="{x:Bind Tag, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" />
                                         </Border>
-                                        <Border Visibility="{x:Bind ConflictLabel, Converter={StaticResource NonEmpty}}" Background="#FDE8CD" BorderBrush="#E8B15A" BorderThickness="1" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" ToolTipService.ToolTip="Another scenery package is also installed for this airport.">
+                                        <Border Visibility="{x:Bind ConflictLabel, Converter={StaticResource NonEmpty}}" Background="#FDE8CD" BorderBrush="#E8B15A" BorderThickness="1" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind ConflictTip}">
                                             <TextBlock Text="Conflict" FontSize="10" FontWeight="SemiBold" Foreground="#8A4B08" />
                                         </Border>
                                     </StackPanel>
@@ -197,6 +198,9 @@
                         <TextBox Header="URL" Text="{Binding Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBox Header="Notes" Text="{Binding Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" />
                         <TextBlock x:Name="DetailConflict" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#8A4B08" Visibility="Collapsed" />
+                        <Button x:Name="KeepThisButton" Content="Same package — keep this one" Click="OnKeepThis" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Visibility="Collapsed" />
+                        <Button x:Name="AcceptConflictButton" Content="Keep all — stop flagging" Click="OnAcceptConflict" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Visibility="Collapsed" />
+                        <Button x:Name="ResetConflictButton" Content="Flag this conflict again" Click="OnResetConflict" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Visibility="Collapsed" />
                         <TextBlock Text="{Binding Developer}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Version}" Foreground="{StaticResource LedgerMutedBrush}" />
                         <TextBlock x:Name="DetailSource" TextWrapping="Wrap" />

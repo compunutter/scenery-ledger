@@ -19,7 +19,7 @@
     .swatch.scenery { background: #2C3E50; }
     .swatch.premium { background: #C47B00; }
     .swatch.missing { background: #98A2B3; }
-    .maplibregl-popup-content { padding: 10px 12px; line-height: 1.35; font-family: "Segoe UI", sans-serif; font-size: 13px; color: #18202a; }
+    .maplibregl-popup-content { padding: 10px 12px; line-height: 1.35; font-family: "Segoe UI", sans-serif; font-size: 13px; color: #18202a; overflow-wrap: anywhere; }
     .maplibregl-popup-content b { font-family: Consolas, monospace; }
     .maplibregl-ctrl-attrib { font-size: 11px; }
     #status {
@@ -94,7 +94,8 @@
         if (airport.developer) lines.push(escapeHtml(airport.developer) + (airport.version ? " · " + escapeHtml(airport.version) : ""));
         lines.push(airport.premium ? "Premium" : "Not premium");
         lines.push(airport.gsx ? "GSX profile installed" : "No GSX profile");
-        if (airport.conflict) lines.push("Two scenery packages are installed for this airport");
+        if (airport.conflict && airport.conflictWith) lines.push("Also installed: " + escapeHtml(airport.conflictWith));
+        else if (airport.conflict) lines.push("Two scenery packages are installed for this airport");
         if (airport.notes) lines.push(escapeHtml(airport.notes));
         return lines.join("<br>");
       }

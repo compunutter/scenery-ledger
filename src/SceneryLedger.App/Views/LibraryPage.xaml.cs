@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
+using SceneryLedger.Core.Library;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
@@ -160,6 +161,17 @@ public sealed partial class LibraryPage : Page
         var missingGsx = MissingGsxFilter.IsChecked == true;
         var codeFOnly = CodeFFilter.IsChecked == true;
         var conflictsOnly = ConflictFilter.IsChecked == true;
+        HashSet<string>? addons = null;
+        if (source == "Addons")
+        {
+            var facts = session.Rows.Select(row => new SceneryFact(row.Icao, row.Source, row.Developer, row.Wishlist)).ToList();
+            addons = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < session.Rows.Count; i++)
+            {
+                if (AddonView.Include(facts, facts[i]))
+                    addons.Add(session.Rows[i].Key);
+            }
+        }
 
         var filtered = session.Rows.Where(row =>
         {
@@ -172,8 +184,15 @@ public sealed partial class LibraryPage : Page
                 return false;
             if (!string.IsNullOrEmpty(region) && region != "All regions" && row.Region != region)
                 return false;
-            if (source != "All" && row.Source != source)
+            if (addons is not null)
+            {
+                if (!addons.Contains(row.Key))
+                    return false;
+            }
+            else if (source != "All" && row.Source != source)
+            {
                 return false;
+            }
             if (premiumOnly && !row.Premium)
                 return false;
             if (gsxOnly && !row.Gsx)
@@ -316,8 +335,18 @@ public sealed partial class LibraryPage : Page
         DetailCodeButton.Content = row.CodeF.Length == 0 ? "Code F  –" : "Code F  " + row.CodeF;
         DetailCodeHint.Visibility = row.CodeFSuggested ? Visibility.Visible : Visibility.Collapsed;
         DetailCodeHint.Text = "Suggested because a runway is at least 60 m wide and 2,440 m long. This is not a complete Code F list — Heathrow is missing. Click to set your own Yes or No.";
-        DetailConflict.Visibility = row.Conflict ? Visibility.Visible : Visibility.Collapsed;
-        DetailConflict.Text = "Conflict: more than one scenery package is installed for " + row.Icao + ". Each one stays on its own row.";
+        var reviewing = row.Conflict || row.ConflictChoice.Length > 0;
+        DetailConflict.Visibility = reviewing ? Visibility.Visible : Visibility.Collapsed;
+        DetailConflict.Text = row.ConflictChoice switch
+        {
+            "keep" => "Hidden as the same scenery: " + row.ConflictWith,
+            "accept" => "Conflict ignored. Also installed: " + row.ConflictWith,
+            _ => "Also installed: " + row.ConflictWith,
+        };
+        KeepThisButton.Visibility = row.Conflict ? Visibility.Visible : Visibility.Collapsed;
+        AcceptConflictButton.Visibility = row.Conflict ? Visibility.Visible : Visibility.Collapsed;
+        ResetConflictButton.Visibility = row.ConflictChoice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ResetConflictButton.Content = row.ConflictChoice == "keep" ? "Show the hidden package" : "Flag this conflict again";
         DetailSource.Text = row.Source switch
         {
             "Official" or "Streamed" => row.Source + " · built into MSFS" + (row.Linked ? "" : ""),
@@ -351,6 +380,40 @@ public sealed partial class LibraryPage : Page
         }
         if (e.PropertyName is nameof(AirportRowView.Url))
             OpenUrlButton.Visibility = row.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnKeepThis(object sender, RoutedEventArgs e) =>
+        await ChooseConflict("keep");
+
+    private async void OnAcceptConflict(object sender, RoutedEventArgs e) =>
+        await ChooseConflict("accept");
+
+    private async void OnResetConflict(object sender, RoutedEventArgs e)
+    {
+        var row = AirportList.SelectedItem as AirportRowView;
+        if (row is null || App.Session.IsScanning || row.PackageName.Length == 0)
+            return;
+        App.Session.ClearConflictChoices(row.Icao, row.PackageName);
+        await App.Session.ScanAsync(fitMap: false);
+    }
+
+    private async Task ChooseConflict(string mode)
+    {
+        var row = AirportList.SelectedItem as AirportRowView;
+        if (row is null || App.Session.IsScanning || row.PackageName.Length == 0)
+            return;
+        var names = App.Session.Rows
+            .Where(other => other.Icao.Equals(row.Icao, StringComparison.OrdinalIgnoreCase)
+                && !other.Wishlist
+                && other.Source is not ("GSX" or "Watchlist")
+                && other.PackageName.Length > 0)
+            .Select(other => other.PackageName)
+            .ToList();
+        if (names.Count < 2)
+            return;
+        var choice = mode == "keep" ? "keep:" + row.PackageName : "accept";
+        App.Session.SetConflictChoice(row.Icao, names, choice);
+        await App.Session.ScanAsync(fitMap: false);
     }
 
     private void CycleCodeFClick(object sender, RoutedEventArgs e)
@@ -578,6 +641,7 @@ public sealed partial class LibraryPage : Page
                 premium = row.Premium,
                 wishlist = row.Wishlist,
                 conflict = row.Conflict,
+                conflictWith = row.Conflict ? row.ConflictWith : "",
                 developer = row.Developer,
                 version = row.Version,
                 notes = row.Notes,

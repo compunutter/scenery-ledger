@@ -135,6 +135,26 @@ public sealed class LibrarySession : INotifyPropertyChanged
         SaveNow();
     }
 
+    public void SetConflictChoice(string icao, IEnumerable<string> packageNames, string choice)
+    {
+        Library.ConflictChoices ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Library.ConflictChoices[ConflictChoices.Key(icao, packageNames)] = choice;
+        SaveNow();
+    }
+
+    public void ClearConflictChoices(string icao, string packageName)
+    {
+        Library.ConflictChoices ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var prefix = icao.Trim().ToUpperInvariant() + "|";
+        var needle = packageName.Trim().ToLowerInvariant();
+        var doomed = Library.ConflictChoices.Keys.Where(key =>
+            key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && key.Split('|').Skip(1).Any(name => name.Equals(needle, StringComparison.Ordinal))).ToList();
+        foreach (var key in doomed)
+            Library.ConflictChoices.Remove(key);
+        SaveNow();
+    }
+
     public string StorePath => _storePath;
 
     private void Edit(string key, Action<RowEdit> mutate)
@@ -179,6 +199,9 @@ public sealed class LibrarySession : INotifyPropertyChanged
             ScanOnStartup = source.ScanOnStartup,
             ViewMode = source.ViewMode,
             Watchlist = source.Watchlist.ToList(),
+            ConflictChoices = new Dictionary<string, string>(
+                source.ConflictChoices ?? new Dictionary<string, string>(),
+                StringComparer.OrdinalIgnoreCase),
         };
         foreach (var (key, edit) in source.Edits)
         {
@@ -277,7 +300,12 @@ public sealed class AirportRowView : INotifyPropertyChanged
     public string Municipality => _row.Municipality;
     public string Country => _row.Country;
     public bool Conflict => _row.Conflict;
+    public string ConflictWith => _row.ConflictWith;
+    public string ConflictChoice => _row.ConflictChoice;
     public string ConflictLabel => Conflict ? "Conflict" : "";
+    public string ConflictTip => ConflictWith.Length > 0
+        ? "Also installed: " + ConflictWith
+        : "Another scenery package is also installed for this airport.";
     public Brush RowTint { get; }
     public bool CodeFSuggested =>
         _codeF.Equals("Yes", StringComparison.OrdinalIgnoreCase)

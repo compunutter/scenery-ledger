@@ -21,6 +21,8 @@ public sealed class AirportRow
     public string CodeFBaseline { get; init; } = "";
     public bool CodeFSuggested { get; init; }
     public bool Conflict { get; set; }
+    public string ConflictWith { get; set; } = "";
+    public string ConflictChoice { get; set; } = "";
     public string Developer { get; init; } = "";
     public string Version { get; init; } = "";
     public string Url { get; init; } = "";
@@ -131,6 +133,8 @@ public static class LibraryMerger
                 row.Conflict = true;
         }
 
+        ApplyConflictChoices(rows, library);
+
         return rows
             .OrderBy(row => row.Icao, StringComparer.Ordinal)
             .ThenBy(row => row.Wishlist ? 2 : row.Source == "GSX" ? 1 : 0)
@@ -140,6 +144,67 @@ public static class LibraryMerger
 
     private static bool IsInstalledScenery(AirportRow row) =>
         !row.Wishlist && row.Source is not ("GSX" or "Watchlist");
+
+    private static void ApplyConflictChoices(List<AirportRow> rows, UserLibrary library)
+    {
+        var choices = library.ConflictChoices ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var groups = rows.Where(IsInstalledScenery)
+            .GroupBy(row => row.Icao, StringComparer.Ordinal)
+            .Where(group => group.Count() >= 2)
+            .ToList();
+        var drop = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            var members = group.ToList();
+            foreach (var row in members)
+                row.ConflictWith = DescribeOthers(row, members);
+
+            var key = ConflictChoices.Key(group.Key, members.Select(row => row.PackageName));
+            if (!choices.TryGetValue(key, out var choice) || string.IsNullOrWhiteSpace(choice))
+                continue;
+
+            if (choice.Equals("accept", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var row in members)
+                {
+                    row.Conflict = false;
+                    row.ConflictChoice = "accept";
+                }
+
+                continue;
+            }
+
+            const string keepPrefix = "keep:";
+            if (!choice.StartsWith(keepPrefix, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var keepName = choice[keepPrefix.Length..];
+            var keeper = members.FirstOrDefault(row =>
+                row.PackageName.Equals(keepName, StringComparison.OrdinalIgnoreCase));
+            if (keeper is null)
+                continue;
+            keeper.Conflict = false;
+            keeper.ConflictChoice = "keep";
+            foreach (var row in members)
+            {
+                if (!string.Equals(row.Key, keeper.Key, StringComparison.Ordinal))
+                    drop.Add(row.Key);
+            }
+        }
+
+        if (drop.Count > 0)
+            rows.RemoveAll(row => drop.Contains(row.Key));
+    }
+
+    private static string DescribeOthers(AirportRow row, List<AirportRow> members) =>
+        string.Join("; ", members.Where(other => other.Key != row.Key).Select(DescribePackage));
+
+    private static string DescribePackage(AirportRow row)
+    {
+        var who = string.IsNullOrWhiteSpace(row.Developer) ? "Unknown developer" : row.Developer.Trim();
+        var version = string.IsNullOrWhiteSpace(row.Version) ? "" : " " + row.Version.Trim();
+        var folder = string.IsNullOrWhiteSpace(row.PackageName) ? row.PackagePath : row.PackageName;
+        return string.IsNullOrWhiteSpace(folder) ? who + version : who + version + " · " + folder;
+    }
 
     private static readonly Regex LoadOrderPrefix = new(@"^(?:z{2,}|0+)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 

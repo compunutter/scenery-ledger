@@ -720,6 +720,114 @@ public class LibraryTests
     }
 
     [Fact]
+    public void Conflict_choices_are_kept_and_addons_hide_stock_airports()
+    {
+        var root = Temp();
+        var gsx = Path.Combine(root, "gsx");
+        Directory.CreateDirectory(gsx);
+        File.WriteAllText(Path.Combine(gsx, "EGSS.ini"), "icao=EGSS\r\n");
+        WritePackage(
+            Path.Combine(root, "Official2024", "asobo-airport-eddf-frankfurt"),
+            "Frankfurt",
+            "Asobo Studio",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDF.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Official", "inibuilds-airport-eghi-southampton"),
+            "Southampton",
+            "iniBuilds",
+            "4.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHI.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Official2024", "microsoft-airport-eddm-munich"),
+            "Munich",
+            "Microsoft",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDM.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "sim-wings-airport-eddm-munich"),
+            "Munich",
+            "sim-wings",
+            "2.3.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDM.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "justsim-airport-eddh-hamburg"),
+            "Hamburg",
+            "JustSim",
+            "1.2.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDH.bgl","size":1,"date":1}]}""");
+
+        ScanOutput Scan(UserLibrary library) =>
+            LibraryScanner.Scan(library, Temp(), Temp(), Catalog);
+
+        var library = new UserLibrary
+        {
+            PackagesPath = root,
+            GsxPath = gsx,
+            Watchlist = ["LFPG"],
+        };
+        var rows = Scan(library).Rows;
+        var facts = rows.Select(row => new SceneryFact(row.Icao, row.Source, row.Developer, row.Wishlist)).ToList();
+        bool Addon(AirportRow row) =>
+            AddonView.Include(facts, new SceneryFact(row.Icao, row.Source, row.Developer, row.Wishlist));
+
+        Assert.False(Addon(Assert.Single(rows, row => row.Icao == "EDDF")));
+        Assert.True(Addon(Assert.Single(rows, row => row.Icao == "EGHI")));
+        Assert.True(Addon(Assert.Single(rows, row => row.Icao == "EDDH")));
+        Assert.True(Addon(Assert.Single(rows, row => row.Icao == "EGSS" && row.Source == "GSX")));
+        Assert.True(Addon(Assert.Single(rows, row => row.Icao == "LFPG")));
+        Assert.True(AddonView.IsStockPublisher("Blackshark.ai"));
+        Assert.False(AddonView.IsStockPublisher("iniBuilds"));
+
+        var munich = rows.Where(row => row.Icao == "EDDM").ToList();
+        Assert.Equal(2, munich.Count);
+        Assert.All(munich, row => Assert.True(Addon(row)));
+        var wings = Assert.Single(munich, row => row.Developer == "sim-wings");
+        Assert.Contains("Microsoft 1.0.0", wings.ConflictWith, StringComparison.Ordinal);
+        Assert.Contains("microsoft-airport-eddm-munich", wings.ConflictWith, StringComparison.OrdinalIgnoreCase);
+        var microsoft = Assert.Single(munich, row => row.Developer == "Microsoft");
+        Assert.Contains("sim-wings 2.3.0", microsoft.ConflictWith, StringComparison.Ordinal);
+        Assert.Contains("sim-wings-airport-eddm-munich", microsoft.ConflictWith, StringComparison.OrdinalIgnoreCase);
+
+        var key = ConflictChoices.Key("EDDM", munich.Select(row => row.PackageName));
+        var accepted = Scan(new UserLibrary
+        {
+            PackagesPath = root,
+            GsxPath = gsx,
+            ConflictChoices = { [key] = "accept" },
+        }).Rows.Where(row => row.Icao == "EDDM").ToList();
+        Assert.Equal(2, accepted.Count);
+        Assert.All(accepted, row => Assert.False(row.Conflict));
+        Assert.All(accepted, row => Assert.Equal("accept", row.ConflictChoice));
+
+        var kept = Scan(new UserLibrary
+        {
+            PackagesPath = root,
+            GsxPath = gsx,
+            ConflictChoices = { [key] = "keep:" + wings.PackageName },
+        }).Rows.Where(row => row.Icao == "EDDM").ToList();
+        var only = Assert.Single(kept);
+        Assert.Equal("sim-wings", only.Developer);
+        Assert.False(only.Conflict);
+        Assert.Equal("keep", only.ConflictChoice);
+        Assert.Contains("Microsoft 1.0.0", only.ConflictWith, StringComparison.Ordinal);
+
+        var stale = Scan(new UserLibrary
+        {
+            PackagesPath = root,
+            GsxPath = gsx,
+            ConflictChoices = { ["EDDM|some-other-package"] = "accept" },
+        }).Rows.Where(row => row.Icao == "EDDM").ToList();
+        Assert.Equal(2, stale.Count);
+        Assert.All(stale, row => Assert.True(row.Conflict));
+    }
+
+    [Fact]
     public void Edits_round_trip_through_the_library_file()
     {
         var path = Path.Combine(Temp(), "library.json");
@@ -728,12 +836,14 @@ public class LibraryTests
             PackagesPath = @"D:\MSFS",
             Watchlist = ["egss"],
             Edits = { ["wish|EGSS"] = new RowEdit { CodeF = "Yes", Notes = "Stansted" } },
+            ConflictChoices = { ["EDDM|microsoft-airport-eddm-munich|sim-wings-airport-eddm-munich"] = "accept" },
         };
         LibraryStore.Save(path, library);
         var loaded = LibraryStore.Load(path);
         Assert.Equal(@"D:\MSFS", loaded.PackagesPath);
         Assert.Equal("EGSS", Assert.Single(loaded.Watchlist));
         Assert.Equal("Yes", loaded.Edits["wish|EGSS"].CodeF);
+        Assert.Equal("accept", loaded.ConflictChoices["eddm|microsoft-airport-eddm-munich|sim-wings-airport-eddm-munich"]);
     }
 
     private static bool SamePath(string left, string right) =>

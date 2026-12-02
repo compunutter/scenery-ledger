@@ -1,0 +1,1 @@
+Addons hides the stock Asobo, Microsoft and Blackshark airports unless one of your packages is installed for the same ICAO. A conflict now names the other package in the details pane and on the map. You can keep one package and hide the other, or keep them all and stop flagging. That choice is remembered.
