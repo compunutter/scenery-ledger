@@ -37,6 +37,7 @@ public sealed partial class LibraryPage : Page
         if (RegionBox.ItemsSource is null)
             RegionBox.ItemsSource = new List<string> { "All regions" };
 
+        SelectSource(App.Session.Library.SourceFilter);
         _viewReady = true;
         ApplyView(App.Session.Library.ViewMode, persist: false);
         ApplyFilter(fromScan: false);
@@ -119,7 +120,26 @@ public sealed partial class LibraryPage : Page
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e) => ApplyFilter(false);
-    private void OnComboChanged(object sender, SelectionChangedEventArgs e) => ApplyFilter(false);
+
+    private void OnComboChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_viewReady && ReferenceEquals(sender, SourceBox))
+            App.Session.RememberSource(CurrentSource());
+        ApplyFilter(false);
+    }
+
+    private void SelectSource(string? tag)
+    {
+        tag = tag is "All" or "Addons" or "Community" or "Official" or "Streamed" or "GSX" or "Watchlist"
+            ? tag
+            : "Addons";
+        var match = SourceBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == tag);
+        if (match is not null && !ReferenceEquals(SourceBox.SelectedItem, match))
+            SourceBox.SelectedItem = match;
+    }
+
+    private string CurrentSource() =>
+        (SourceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Addons";
 
     private void OnToggleFilter(object sender, RoutedEventArgs e)
     {
@@ -405,6 +425,7 @@ public sealed partial class LibraryPage : Page
         var names = App.Session.Rows
             .Where(other => other.Icao.Equals(row.Icao, StringComparison.OrdinalIgnoreCase)
                 && !other.Wishlist
+                && !other.Disabled
                 && other.Source is not ("GSX" or "Watchlist")
                 && other.PackageName.Length > 0)
             .Select(other => other.PackageName)

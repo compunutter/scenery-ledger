@@ -125,7 +125,7 @@ public static class LibraryMerger
             rows.Add(BuildLooseRow(icao, "GSX", gsx, bundled: false, library, catalog));
         }
 
-        foreach (var group in rows.Where(IsInstalledScenery).GroupBy(row => row.Icao, StringComparer.Ordinal))
+        foreach (var group in rows.Where(CountsAsConflict).GroupBy(row => row.Icao, StringComparer.Ordinal))
         {
             if (group.Count() < 2)
                 continue;
@@ -145,10 +145,13 @@ public static class LibraryMerger
     private static bool IsInstalledScenery(AirportRow row) =>
         !row.Wishlist && row.Source is not ("GSX" or "Watchlist");
 
+    private static bool CountsAsConflict(AirportRow row) =>
+        IsInstalledScenery(row) && !row.Disabled;
+
     private static void ApplyConflictChoices(List<AirportRow> rows, UserLibrary library)
     {
         var choices = library.ConflictChoices ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var groups = rows.Where(IsInstalledScenery)
+        var groups = rows.Where(CountsAsConflict)
             .GroupBy(row => row.Icao, StringComparer.Ordinal)
             .Where(group => group.Count() >= 2)
             .ToList();

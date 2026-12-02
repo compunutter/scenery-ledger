@@ -65,7 +65,7 @@
             <TextBox x:Name="SearchBox" PlaceholderText="Search ICAO, name, developer, notes" TextChanged="OnSearchChanged" />
             <ComboBox x:Name="RegionBox" Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="Region" SelectionChanged="OnComboChanged" IsEditable="False" IsTextSearchEnabled="False" />
             <ComboBox x:Name="SourceBox" Grid.Column="2" HorizontalAlignment="Stretch" SelectionChanged="OnComboChanged" IsEditable="False" IsTextSearchEnabled="False">
-                <ComboBoxItem Content="All sources" Tag="All" IsSelected="True" />
+                <ComboBoxItem Content="All sources" Tag="All" />
                 <ComboBoxItem Content="Addons" Tag="Addons" ToolTipService.ToolTip="Your packages, including third-party Official and Streamed. Asobo, Microsoft and Blackshark stay hidden unless they clash with one of yours." />
                 <ComboBoxItem Content="Community" Tag="Community" />
                 <ComboBoxItem Content="Official" Tag="Official" />
@@ -77,7 +77,7 @@
             <ToggleButton x:Name="GsxFilter" Grid.Column="4" Content="GSX" Click="OnToggleFilter" />
             <ToggleButton x:Name="MissingGsxFilter" Grid.Column="5" Content="No GSX" Click="OnToggleFilter" />
             <ToggleButton x:Name="CodeFFilter" Grid.Column="6" Content="Code F" Click="OnToggleFilter" ToolTipService.ToolTip="Only airports marked Code F Yes, including runway-width suggestions." />
-            <ToggleButton x:Name="ConflictFilter" Grid.Column="7" Content="Conflicts" Click="OnToggleFilter" ToolTipService.ToolTip="Airports with two different scenery packages installed." />
+            <ToggleButton x:Name="ConflictFilter" Grid.Column="7" Content="Conflicts" Click="OnToggleFilter" ToolTipService.ToolTip="Airports with two enabled scenery packages. A package switched off in Content Manager is not counted." />
             <TextBlock x:Name="CountText" Grid.Column="8" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource LedgerMutedBrush}" FontSize="12" />
         </Grid>
 

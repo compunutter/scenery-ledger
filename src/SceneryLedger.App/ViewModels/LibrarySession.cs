@@ -122,6 +122,14 @@ public sealed class LibrarySession : INotifyPropertyChanged
         SaveSoon();
     }
 
+    public void RememberSource(string source)
+    {
+        if (string.Equals(Library.SourceFilter, source, StringComparison.Ordinal))
+            return;
+        Library.SourceFilter = source;
+        SaveSoon();
+    }
+
     public void RememberScanOnStartup(bool enabled)
     {
         Library.ScanOnStartup = enabled;
@@ -198,6 +206,7 @@ public sealed class LibrarySession : INotifyPropertyChanged
             GsxPath = source.GsxPath,
             ScanOnStartup = source.ScanOnStartup,
             ViewMode = source.ViewMode,
+            SourceFilter = source.SourceFilter,
             Watchlist = source.Watchlist.ToList(),
             ConflictChoices = new Dictionary<string, string>(
                 source.ConflictChoices ?? new Dictionary<string, string>(),

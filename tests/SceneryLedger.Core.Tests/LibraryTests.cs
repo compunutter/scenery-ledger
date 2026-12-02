@@ -196,7 +196,7 @@ public class LibraryTests
         Assert.False(asoboDenver.Premium);
         Assert.Equal("Disabled in Content Manager", asoboDenver.Notes);
         Assert.True(asoboDenver.Disabled);
-        Assert.All(denvers, row => Assert.True(row.Conflict));
+        Assert.All(denvers, row => Assert.False(row.Conflict));
 
         var newquay = Assert.Single(rows, row => row.Icao == "EGHQ");
         Assert.False(newquay.Premium);
@@ -828,12 +828,92 @@ public class LibraryTests
     }
 
     [Fact]
+    public void A_package_disabled_in_content_manager_is_not_a_conflict()
+    {
+        var root = Temp();
+        var packages = Path.Combine(root, "Packages");
+        WritePackage(
+            Path.Combine(packages, "Community", "justsim-airport-eddh-hamburg"),
+            "Hamburg",
+            "JustSim",
+            "1.2.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDH.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Community", "eddh-hamburg"),
+            "Hamburg",
+            "cs",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDH.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Official2024", "asobo-airport-eddh-hamburg"),
+            "Hamburg",
+            "Asobo Studio",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDH.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Community", "sim-wings-airport-eddm-munich"),
+            "Munich",
+            "sim-wings",
+            "2.3.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDM.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Official2024", "microsoft-airport-eddm-munich"),
+            "Munich",
+            "Microsoft",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDM.bgl","size":1,"date":1}]}""");
+        Directory.CreateDirectory(Path.Combine(packages, "StreamedPackages", "fs24-asobo-airport-eddf-frankfurt"));
+        File.WriteAllText(Path.Combine(packages, "Content.xml"), """
+            <Content>
+              <Package name="communityfs20-sim-wings-airport-eddm-munich" active="false"/>
+              <Package name="fs20-asobo-airport-eddf-frankfurt" active="false"/>
+              <Package name="asobo-airport-eddh-hamburg" active="false"/>
+            </Content>
+            """);
+
+        var rows = LibraryScanner.Scan(
+            new UserLibrary { PackagesPath = packages, GsxPath = Path.Combine(root, "missing-gsx") },
+            Temp(),
+            Temp(),
+            Catalog).Rows;
+
+        var hamburg = rows.Where(row => row.Icao == "EDDH").ToList();
+        Assert.Equal(3, hamburg.Count);
+        var justsim = Assert.Single(hamburg, row => row.Developer == "JustSim");
+        var custom = Assert.Single(hamburg, row => row.Developer == "cs");
+        var asobo = Assert.Single(hamburg, row => row.Developer == "Asobo Studio");
+        Assert.False(justsim.Disabled);
+        Assert.False(custom.Disabled);
+        Assert.True(justsim.Conflict);
+        Assert.True(custom.Conflict);
+        Assert.True(asobo.Disabled);
+        Assert.False(asobo.Conflict);
+
+        var munich = rows.Where(row => row.Icao == "EDDM").ToList();
+        Assert.Equal(2, munich.Count);
+        Assert.True(Assert.Single(munich, row => row.Developer == "sim-wings").Disabled);
+        Assert.False(Assert.Single(munich, row => row.Developer == "Microsoft").Disabled);
+        Assert.All(munich, row => Assert.False(row.Conflict));
+
+        var frankfurt = Assert.Single(rows, row => row.Icao == "EDDF");
+        Assert.True(frankfurt.Disabled);
+        Assert.False(frankfurt.Conflict);
+        Assert.Contains("Disabled in Content Manager", frankfurt.Notes);
+    }
+
+    [Fact]
     public void Edits_round_trip_through_the_library_file()
     {
         var path = Path.Combine(Temp(), "library.json");
         var library = new UserLibrary
         {
             PackagesPath = @"D:\MSFS",
+            SourceFilter = "Community",
             Watchlist = ["egss"],
             Edits = { ["wish|EGSS"] = new RowEdit { CodeF = "Yes", Notes = "Stansted" } },
             ConflictChoices = { ["EDDM|microsoft-airport-eddm-munich|sim-wings-airport-eddm-munich"] = "accept" },
@@ -841,6 +921,7 @@ public class LibraryTests
         LibraryStore.Save(path, library);
         var loaded = LibraryStore.Load(path);
         Assert.Equal(@"D:\MSFS", loaded.PackagesPath);
+        Assert.Equal("Community", loaded.SourceFilter);
         Assert.Equal("EGSS", Assert.Single(loaded.Watchlist));
         Assert.Equal("Yes", loaded.Edits["wish|EGSS"].CodeF);
         Assert.Equal("accept", loaded.ConflictChoices["eddm|microsoft-airport-eddm-munich|sim-wings-airport-eddm-munich"]);

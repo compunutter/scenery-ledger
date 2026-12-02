@@ -24,6 +24,7 @@ public sealed class UserLibrary
     public string? GsxPath { get; set; }
     public bool ScanOnStartup { get; set; } = true;
     public string ViewMode { get; set; } = "split";
+    public string SourceFilter { get; set; } = "Addons";
     public Dictionary<string, string> ConflictChoices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, RowEdit> Edits { get; set; } = new(StringComparer.Ordinal);
     public List<string> Watchlist { get; set; } = [];

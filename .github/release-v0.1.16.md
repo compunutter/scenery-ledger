@@ -1,0 +1,1 @@
+A package switched off in Content Manager stays on the list and no longer counts as a conflict. That includes a communityfs20- or fs20- name for the folder that is actually installed. The source list opens on Addons and remembers the last choice.

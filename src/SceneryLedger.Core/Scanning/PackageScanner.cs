@@ -179,6 +179,33 @@ public static partial class PackageScanner
     private static bool IsSimGeneration(string head) =>
         head is "fs20" or "fs24" or "msfs2020" or "msfs2024";
 
+    private static bool? LookupActive(string folderName, IReadOnlyDictionary<string, bool> activation)
+    {
+        if (activation.Count == 0)
+            return null;
+        if (activation.TryGetValue(folderName, out var exact))
+            return exact;
+
+        var folder = CanonicalPackageName(folderName);
+        bool? inactive = null;
+        foreach (var (name, active) in activation)
+        {
+            var listed = CanonicalPackageName(name);
+            if (listed.Length == 0 || folder.Length == 0)
+                continue;
+            var same = listed.Equals(folder, StringComparison.OrdinalIgnoreCase)
+                || listed.StartsWith(folder + "-", StringComparison.OrdinalIgnoreCase)
+                || folder.StartsWith(listed + "-", StringComparison.OrdinalIgnoreCase);
+            if (!same)
+                continue;
+            if (active)
+                return true;
+            inactive = false;
+        }
+
+        return inactive;
+    }
+
     private static string PackageHead(string name)
     {
         var lower = name.Trim().ToLowerInvariant();
@@ -254,8 +281,7 @@ public static partial class PackageScanner
         }
 
         var source = forcedSource ?? Classify(root, directory);
-        activation.TryGetValue(folderName, out var activeFlag);
-        bool? active = activation.ContainsKey(folderName) ? activeFlag : null;
+        var active = LookupActive(folderName, activation);
         var linked = IsLink(directory);
         var url = ChooseUrl(releaseNotes + "\n" + title, directory);
 
@@ -290,7 +316,6 @@ public static partial class PackageScanner
         if (icaos.Count is 0 or > 4)
             return null;
 
-        activation.TryGetValue(folderName, out var activeFlag);
         return new InstalledPackage
         {
             FolderPath = directory,
@@ -298,7 +323,7 @@ public static partial class PackageScanner
             Source = forcedSource ?? Classify(root, directory),
             Creator = CreatorFromPackageName(folderName),
             ContentType = "SCENERY",
-            Active = activation.ContainsKey(folderName) ? activeFlag : null,
+            Active = LookupActive(folderName, activation),
             OnDisk = true,
             Linked = IsLink(directory),
             Icaos = icaos,
