@@ -286,7 +286,7 @@ public sealed class AirportRowView : INotifyPropertyChanged
     public string CodeFTip => CodeFSuggested
         ? "Suggested from runway width, not an official Code F list. Click to change."
         : "Click to cycle blank, Yes and No. Your choice is kept.";
-    public string GsxSearchUrl => "https://flightsim.to/discover?category=187&s=" + Uri.EscapeDataString(Icao);
+    public string GsxSearchUrl => "https://flightsim.to/search?q=" + Uri.EscapeDataString(Icao.ToLowerInvariant()) + "&sub_cat=gsx-pro";
 
     public string Place
     {

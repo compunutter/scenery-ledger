@@ -33,11 +33,8 @@ public sealed partial class LibraryPage : Page
         AppUpdates.StatusChanged += OnUpdateStatus;
         if (!string.IsNullOrWhiteSpace(AppUpdates.Status))
             ShowUpdateStatus(AppUpdates.Status);
-        if (RegionBox.Items.Count == 0)
-        {
-            RegionBox.Items.Add("All regions");
-            RegionBox.SelectedIndex = 0;
-        }
+        if (RegionBox.ItemsSource is null)
+            RegionBox.ItemsSource = new List<string> { "All regions" };
 
         _viewReady = true;
         ApplyView(App.Session.Library.ViewMode, persist: false);
@@ -236,12 +233,11 @@ public sealed partial class LibraryPage : Page
         var current = RegionBox.SelectedItem as string ?? "All regions";
         var regions = App.Session.Rows.Select(row => row.Region).Where(region => region.Length > 0)
             .Distinct(StringComparer.Ordinal).OrderBy(region => region, StringComparer.Ordinal).ToList();
+        var items = new List<string> { "All regions" };
+        items.AddRange(regions);
         RegionBox.SelectionChanged -= OnComboChanged;
-        RegionBox.Items.Clear();
-        RegionBox.Items.Add("All regions");
-        foreach (var region in regions)
-            RegionBox.Items.Add(region);
-        RegionBox.SelectedItem = RegionBox.Items.Contains(current) ? current : "All regions";
+        RegionBox.ItemsSource = items;
+        RegionBox.SelectedItem = items.Contains(current) ? current : items[0];
         RegionBox.SelectionChanged += OnComboChanged;
     }
 

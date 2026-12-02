@@ -63,8 +63,8 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <TextBox x:Name="SearchBox" PlaceholderText="Search ICAO, name, developer, notes" TextChanged="OnSearchChanged" />
-            <ComboBox x:Name="RegionBox" Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="Region" SelectionChanged="OnComboChanged" />
-            <ComboBox x:Name="SourceBox" Grid.Column="2" HorizontalAlignment="Stretch" SelectionChanged="OnComboChanged">
+            <ComboBox x:Name="RegionBox" Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="Region" SelectionChanged="OnComboChanged" IsEditable="False" IsTextSearchEnabled="False" />
+            <ComboBox x:Name="SourceBox" Grid.Column="2" HorizontalAlignment="Stretch" SelectionChanged="OnComboChanged" IsEditable="False" IsTextSearchEnabled="False">
                 <ComboBoxItem Content="All sources" Tag="All" IsSelected="True" />
                 <ComboBoxItem Content="Community" Tag="Community" />
                 <ComboBoxItem Content="Official" Tag="Official" />

@@ -532,6 +532,84 @@ public class LibraryTests
     }
 
     [Fact]
+    public void Official2024_and_streamed_airport_folders_are_found_below_the_packages_folder()
+    {
+        var root = Temp();
+        WritePackage(
+            Path.Combine(root, "Official2024", "OneStore", "asobo-airport-egll-london"),
+            "London Heathrow",
+            "Asobo Studio",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGLL.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "StreamedPackages", "Official", "OneStore", "microsoft-airport-egss-stansted"),
+            "Stansted",
+            "Microsoft",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGSS.bgl","size":1,"date":1}]}""");
+        Directory.CreateDirectory(Path.Combine(root, "StreamedPackages", "asobo-airport-eghc-lands-end"));
+
+        var output = LibraryScanner.Scan(
+            new UserLibrary { PackagesPath = root, GsxPath = Path.Combine(root, "missing-gsx") },
+            Temp(),
+            Temp(),
+            Catalog);
+
+        var heathrow = Assert.Single(output.Rows, row => row.Icao == "EGLL");
+        Assert.Equal("Official", heathrow.Source);
+        Assert.True(heathrow.BuiltIn);
+        Assert.False(heathrow.Premium);
+
+        var stansted = Assert.Single(output.Rows, row => row.Icao == "EGSS");
+        Assert.Equal("Streamed", stansted.Source);
+        Assert.True(stansted.BuiltIn);
+
+        var landsEnd = Assert.Single(output.Rows, row => row.Icao == "EGHC");
+        Assert.Equal("Streamed", landsEnd.Source);
+        Assert.Equal("Asobo Studio", landsEnd.Developer);
+        Assert.True(Directory.Exists(landsEnd.PackagePath));
+    }
+
+    [Fact]
+    public void Official2024_beside_community_and_content_xml_under_the_xbox_id_are_included()
+    {
+        var parent = Temp();
+        var community = Path.Combine(parent, "Community");
+        Directory.CreateDirectory(community);
+        WritePackage(
+            Path.Combine(parent, "Official2024", "asobo-airport-lfpg-paris"),
+            "Paris",
+            "Asobo Studio",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/LFPG.bgl","size":1,"date":1}]}""");
+
+        var local = Temp();
+        var xbox = Path.Combine(local, "Packages", InstallLocator.StorePackageFamily, "LocalCache", "253327479234");
+        Directory.CreateDirectory(xbox);
+        File.WriteAllText(Path.Combine(xbox, "Content.xml"), """
+            <Content><Package name="microsoft-airport-lowi-innsbruck" active="Activated"/></Content>
+            """);
+
+        var output = LibraryScanner.Scan(
+            new UserLibrary { PackagesPath = community, GsxPath = Path.Combine(parent, "missing-gsx") },
+            local,
+            Temp(),
+            Catalog);
+
+        var paris = Assert.Single(output.Rows, row => row.Icao == "LFPG");
+        Assert.Equal("Official", paris.Source);
+        Assert.True(paris.BuiltIn);
+
+        var innsbruck = Assert.Single(output.Rows, row => row.Icao == "LOWI");
+        Assert.Equal("Official", innsbruck.Source);
+        Assert.Equal("", innsbruck.PackagePath);
+        Assert.Contains("Content Manager", innsbruck.Notes);
+    }
+
+    [Fact]
     public void Edits_round_trip_through_the_library_file()
     {
         var path = Path.Combine(Temp(), "library.json");

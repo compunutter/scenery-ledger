@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.11](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.11) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.12](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.12) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 The installer puts **Scenery Ledger** on the desktop and in the Start menu, with the app icon. Installed copies check GitHub for a newer release when they start, download it in the background, and restart into it. The library file stays in `%LOCALAPPDATA%\SceneryLedger\library.json`. A zip of the raw program is still attached for a portable run without updates.
 
@@ -37,9 +37,9 @@ MSFS 2024, Microsoft Store and Steam:
 - `InstalledPackagesPath` inside `UserCfg.opt`
 - Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\`
 - Steam: `%APPDATA%\Microsoft Flight Simulator 2024\`
-- `Community`, `Official` (including `OneStore` or `Steam` underneath) and `StreamedPackages`
+- `Community`, `Community2024`, `Official`, `Official2020`, `Official2024` and `StreamedPackages`
 
-A packages folder set in Settings does not hide the built-in airports. The Store and Steam package folders are scanned as well. If the chosen folder is named Community and Official or StreamedPackages sits beside it, that parent folder is scanned too. `Content.xml` adds official airport packages that are listed in Content Manager but not downloaded yet. Those rows have no folder to open.
+A packages folder set in Settings does not hide the built-in airports. The Store and Steam package folders and both `StreamedPackages` folders are scanned as well. If the chosen folder is Community and `Official2024` or `StreamedPackages` sits beside it, that parent folder is scanned too. The walk goes deep enough for `Official2024\OneStore\` and `StreamedPackages\Official\OneStore\`. A folder named like `asobo-airport-egll-london` is kept even when it has no manifest yet, which is how streamed airports are often stored. `Content.xml` is also read from the Xbox user folder under LocalCache, and adds official airports that are listed but not downloaded. Those rows have no folder to open.
 
 GSX Pro airport profiles (shared by MSFS 2020 and 2024):
 
@@ -92,7 +92,7 @@ Then rebuild. Only catalogue ICAOs are taken from folder names and layout files,
 - A Community junction or symlink is labelled “Update via Contrail”. A folder you linked yourself gets the same note.
 - A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped. Folders whose names contain FSUIPC, LVAR or WASM, and which are not an airport or scenery package, are skipped.
 - Two Community folders for one airport are shown once when they are the same product: the names match after a `zzz-` or `00-` load-order prefix is removed, one name extends the other, or the same developer used a shared name such as `vcf-ehle-runways` and `vcf-ehle-aerial-imagery`. A static-removal or exclusion folder is folded into the airport it supports when there is only one. Different products for the same ICAO stay separate and are marked Conflict. The row keeps the main folder.
-- A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder. **Find GSX profile** opens the flightsim.to search for that ICAO (GSX Pro profiles). flightsim.to does not provide a download the app can install.
+- A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder. **Find GSX profile** opens `flightsim.to/search` for that ICAO under the GSX Pro category. flightsim.to does not provide a download the app can install.
 - Official packages are read, never written. A built-in airport that is only named in Content Manager is listed without a package folder.
 - GSX ini files are not filtered into 2020-only versus 2024-only profiles.
 - The Windows build of this repository is what produces the app. The scanner tests do not compile the WinUI project.

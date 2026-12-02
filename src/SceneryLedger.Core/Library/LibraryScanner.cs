@@ -29,19 +29,34 @@ public static class LibraryScanner
         }
 
         if (!string.IsNullOrWhiteSpace(install.UserCfgPath))
-            AddFile(Path.Combine(Path.GetDirectoryName(install.UserCfgPath)!, "Content.xml"));
+            AddContentFolder(Path.GetDirectoryName(install.UserCfgPath));
+        AddContentFolder(install.PackagesRoot);
         if (!string.IsNullOrWhiteSpace(install.PackagesRoot))
-        {
-            AddFile(Path.Combine(install.PackagesRoot, "Content.xml"));
-            var parent = Directory.GetParent(install.PackagesRoot)?.FullName;
-            if (!string.IsNullOrWhiteSpace(parent))
-                AddFile(Path.Combine(parent, "Content.xml"));
-        }
-
+            AddContentFolder(Directory.GetParent(install.PackagesRoot)?.FullName);
         foreach (var extra in install.AdditionalPackageRoots)
-            AddFile(Path.Combine(extra, "Content.xml"));
-        AddFile(Path.Combine(localAppData, "Packages", InstallLocator.StorePackageFamily, "LocalCache", "Content.xml"));
-        AddFile(Path.Combine(roamingAppData, "Microsoft Flight Simulator 2024", "Content.xml"));
+            AddContentFolder(extra);
+        AddContentFolder(Path.Combine(localAppData, "Packages", InstallLocator.StorePackageFamily, "LocalCache"));
+        AddContentFolder(Path.Combine(roamingAppData, "Microsoft Flight Simulator 2024"));
+
+        void AddContentFolder(string? directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+                return;
+            AddFile(Path.Combine(directory, "Content.xml"));
+            try
+            {
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                    AddFile(Path.Combine(child, "Content.xml"));
+            }
+            catch (IOException)
+            {
+                // One unreadable folder should not hide the rest of the library.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // One unreadable folder should not hide the rest of the library.
+            }
+        }
         var activation = PackageScanner.ReadActivation(activationFiles);
 
         var warnings = new List<string>(install.Notes);
@@ -55,7 +70,7 @@ public static class LibraryScanner
             warnings.AddRange(scanned.Warnings);
             foreach (var package in scanned.Packages)
             {
-                if (seen.Add(package.FolderPath))
+                if (seen.Add(PackageIdentity(package)))
                     packages.Add(package);
             }
         }
@@ -98,6 +113,23 @@ public static class LibraryScanner
             GsxProfiles = profiles.Count,
             Warnings = warnings,
         };
+    }
+
+    private static string PackageIdentity(InstalledPackage package)
+    {
+        if (!package.OnDisk)
+            return package.FolderPath;
+        try
+        {
+            var info = new DirectoryInfo(package.FolderPath);
+            var target = info.ResolveLinkTarget(returnFinalTarget: true);
+            var full = target?.FullName ?? info.FullName;
+            return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return package.FolderPath;
+        }
     }
 
     private static bool IsUnder(string parent, string child)

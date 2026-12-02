@@ -102,11 +102,12 @@ public static class InstallLocator
         if (!string.IsNullOrWhiteSpace(packages))
         {
             var trimmed = packages.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (Path.GetFileName(trimmed).Equals("Community", StringComparison.OrdinalIgnoreCase))
+            var leaf = Path.GetFileName(trimmed);
+            if (leaf.Equals("Community", StringComparison.OrdinalIgnoreCase) ||
+                leaf.Equals("Community2024", StringComparison.OrdinalIgnoreCase))
             {
                 var parent = Path.GetDirectoryName(trimmed);
-                if (parent is not null &&
-                    (Directory.Exists(Path.Combine(parent, "Official")) || Directory.Exists(Path.Combine(parent, "StreamedPackages"))))
+                if (parent is not null && HasSimFolders(parent))
                     AddExtra(additional, packages, parent);
             }
 
@@ -141,6 +142,12 @@ public static class InstallLocator
 
         return new LocatedInstall(packages, gsx, streamed, edition, userCfg, notes, additional, extraStreamed);
     }
+
+    private static bool HasSimFolders(string path) =>
+        Directory.Exists(Path.Combine(path, "Official"))
+        || Directory.Exists(Path.Combine(path, "Official2020"))
+        || Directory.Exists(Path.Combine(path, "Official2024"))
+        || Directory.Exists(Path.Combine(path, "StreamedPackages"));
 
     private static void AddExtra(List<string> additional, string? primary, string? path)
     {

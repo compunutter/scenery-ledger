@@ -40,10 +40,11 @@ public static partial class PackageScanner
         if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
             return result;
 
-        foreach (var directory in EnumeratePackageDirs(root))
+        foreach (var directory in EnumeratePackageDirs(root, catalog))
         {
             var manifestPath = Path.Combine(directory, "manifest.json");
-            result.ManifestsRead++;
+            if (File.Exists(manifestPath))
+                result.ManifestsRead++;
             try
             {
                 var package = ReadPackage(directory, manifestPath, root, forcedSource, catalog, activation);
@@ -156,6 +157,9 @@ public static partial class PackageScanner
         if (ShouldSkipFolder(folderName))
             return null;
 
+        if (!File.Exists(manifestPath))
+            return ReadNamedAirport(directory, folderName, root, forcedSource, catalog, activation);
+
         var json = TextFiles.ReadString(manifestPath);
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions
         {
@@ -211,6 +215,36 @@ public static partial class PackageScanner
             Active = active,
             Icaos = icaos,
             BundledGsx = FindBundledGsx(directory, icaos),
+        };
+    }
+
+    private static InstalledPackage? ReadNamedAirport(
+        string directory,
+        string folderName,
+        string root,
+        string? forcedSource,
+        AirportCatalog catalog,
+        IReadOnlyDictionary<string, bool> activation)
+    {
+        if (!folderName.Contains("airport", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var icaos = IcaoExtractor.FromText(folderName, catalog, allowUnknown: false);
+        if (icaos.Count is 0 or > 4)
+            return null;
+
+        activation.TryGetValue(folderName, out var activeFlag);
+        return new InstalledPackage
+        {
+            FolderPath = directory,
+            FolderName = folderName,
+            Source = forcedSource ?? Classify(root, directory),
+            Creator = CreatorFromPackageName(folderName),
+            ContentType = "SCENERY",
+            Active = activation.ContainsKey(folderName) ? activeFlag : null,
+            OnDisk = true,
+            Linked = IsLink(directory),
+            Icaos = icaos,
+            BundledGsx = [],
         };
     }
 
@@ -398,18 +432,29 @@ public static partial class PackageScanner
         }
     }
 
-    private static IEnumerable<string> EnumeratePackageDirs(string root)
+    private const int MaxPackageDepth = 6;
+
+    private static IEnumerable<string> EnumeratePackageDirs(string root, AirportCatalog catalog)
     {
-        if (File.Exists(Path.Combine(root, "manifest.json")))
+        if (IsPackageDirectory(root, catalog))
         {
             yield return root;
             yield break;
         }
 
-        IEnumerable<string> first;
+        foreach (var found in WalkPackages(root, 0, catalog))
+            yield return found;
+    }
+
+    private static IEnumerable<string> WalkPackages(string directory, int depth, AirportCatalog catalog)
+    {
+        if (depth >= MaxPackageDepth)
+            yield break;
+
+        List<string> children;
         try
         {
-            first = Directory.EnumerateDirectories(root).ToList();
+            children = Directory.EnumerateDirectories(directory).ToList();
         }
         catch (IOException)
         {
@@ -420,56 +465,27 @@ public static partial class PackageScanner
             yield break;
         }
 
-        foreach (var dir in first)
+        foreach (var child in children)
         {
-            if (File.Exists(Path.Combine(dir, "manifest.json")))
+            if (IsPackageDirectory(child, catalog))
             {
-                yield return dir;
+                yield return child;
                 continue;
             }
 
-            List<string> children;
-            try
-            {
-                children = Directory.EnumerateDirectories(dir).ToList();
-            }
-            catch (IOException)
-            {
-                continue;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                continue;
-            }
-
-            foreach (var child in children)
-            {
-                if (File.Exists(Path.Combine(child, "manifest.json")))
-                {
-                    yield return child;
-                    continue;
-                }
-
-                List<string> grands;
-                try
-                {
-                    grands = Directory.EnumerateDirectories(child).ToList();
-                }
-                catch (IOException)
-                {
-                    continue;
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    continue;
-                }
-
-                foreach (var grand in grands)
-                {
-                    if (File.Exists(Path.Combine(grand, "manifest.json")))
-                        yield return grand;
-                }
-            }
+            foreach (var found in WalkPackages(child, depth + 1, catalog))
+                yield return found;
         }
+    }
+
+    private static bool IsPackageDirectory(string directory, AirportCatalog catalog)
+    {
+        if (File.Exists(Path.Combine(directory, "manifest.json")))
+            return true;
+        var folder = Path.GetFileName(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (ShouldSkipFolder(folder) || !folder.Contains("airport", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var icaos = IcaoExtractor.FromText(folder, catalog, allowUnknown: false);
+        return icaos.Count is >= 1 and <= 4;
     }
 }
