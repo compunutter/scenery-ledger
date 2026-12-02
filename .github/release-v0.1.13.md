@@ -1,0 +1,1 @@
+Content Manager lists each Community package again with a communityfs20- prefix. Those were being shown as a second built-in airport, so almost every addon looked like a conflict. They are now treated as the same package. A real second scenery, such as the Microsoft airport plus a Community one, is still marked Conflict.

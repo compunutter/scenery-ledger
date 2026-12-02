@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.12](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.12) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.13](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.13) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 The installer puts **Scenery Ledger** on the desktop and in the Start menu, with the app icon. Installed copies check GitHub for a newer release when they start, download it in the background, and restart into it. The library file stays in `%LOCALAPPDATA%\SceneryLedger\library.json`. A zip of the raw program is still attached for a portable run without updates.
 
@@ -91,7 +91,7 @@ Then rebuild. Only catalogue ICAOs are taken from folder names and layout files,
 - Premium is a guess. Asobo and Microsoft airports are not ticked, including the handcrafted ones shipped with MSFS. Override it when the guess is wrong; clearing the value back to the guess drops the override.
 - A Community junction or symlink is labelled “Update via Contrail”. A folder you linked yourself gets the same note.
 - A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped. Folders whose names contain FSUIPC, LVAR or WASM, and which are not an airport or scenery package, are skipped.
-- Two Community folders for one airport are shown once when they are the same product: the names match after a `zzz-` or `00-` load-order prefix is removed, one name extends the other, or the same developer used a shared name such as `vcf-ehle-runways` and `vcf-ehle-aerial-imagery`. A static-removal or exclusion folder is folded into the airport it supports when there is only one. Different products for the same ICAO stay separate and are marked Conflict. The row keeps the main folder.
+- Two Community folders for one airport are shown once when they are the same product: the names match after a `zzz-` or `00-` load-order prefix is removed, one name extends the other, or the same developer used a shared name such as `vcf-ehle-runways` and `vcf-ehle-aerial-imagery`. A static-removal or exclusion folder is folded into the airport it supports when there is only one. Different products for the same ICAO stay separate and are marked Conflict. A Community package is also named in Content Manager with a `communityfs20-` prefix; that is the same package, not a second scenery. A payware airport and the Microsoft airport for the same ICAO stay as two rows.
 - A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder. **Find GSX profile** opens `flightsim.to/search` for that ICAO under the GSX Pro category. flightsim.to does not provide a download the app can install.
 - Official packages are read, never written. A built-in airport that is only named in Content Manager is listed without a package folder.
 - GSX ini files are not filtered into 2020-only versus 2024-only profiles.

@@ -610,6 +610,65 @@ public class LibraryTests
     }
 
     [Fact]
+    public void A_community_package_listed_in_content_xml_is_not_a_second_airport()
+    {
+        var root = Temp();
+        var packages = Path.Combine(root, "Packages");
+        WritePackage(
+            Path.Combine(packages, "Community", "burningbluedesign-airport-egha-compton-abbas"),
+            "Compton Abbas",
+            "Burning Blue Design",
+            "1.0.10",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHA.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Official2024", "microsoft-airport-eghc-lands-end"),
+            "Land's End",
+            "Microsoft",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHC.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(packages, "Community", "superspud-airport-eghc-lands-end"),
+            "Land's End",
+            "superspud",
+            "1.8.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHC.bgl","size":1,"date":1}]}""");
+
+        var local = Temp();
+        var xbox = Path.Combine(local, "Packages", InstallLocator.StorePackageFamily, "LocalCache", "253327");
+        Directory.CreateDirectory(xbox);
+        File.WriteAllText(Path.Combine(xbox, "Content.xml"), """
+            <Content>
+              <Package name="communityfs20-burningbluedesign-airport-egha-compton-abbas" active="true"/>
+              <Package name="communityfs20-superspud-airport-eghc-lands-end" active="true"/>
+              <Package name="asobo-airport-egll-london" active="true"/>
+            </Content>
+            """);
+
+        var output = LibraryScanner.Scan(
+            new UserLibrary { PackagesPath = packages, GsxPath = Path.Combine(root, "missing-gsx") },
+            local,
+            Temp(),
+            Catalog);
+
+        var compton = Assert.Single(output.Rows, row => row.Icao == "EGHA");
+        Assert.Equal("Burning Blue Design", compton.Developer);
+        Assert.Equal("Community", compton.Source);
+        Assert.False(compton.Conflict);
+
+        var landsEnd = output.Rows.Where(row => row.Icao == "EGHC").ToList();
+        Assert.Equal(2, landsEnd.Count);
+        Assert.All(landsEnd, row => Assert.True(row.Conflict));
+        Assert.Contains(landsEnd, row => row.Developer == "Microsoft");
+        Assert.Contains(landsEnd, row => row.Developer == "superspud");
+
+        var heathrow = Assert.Single(output.Rows, row => row.Icao == "EGLL");
+        Assert.Contains("Content Manager", heathrow.Notes);
+    }
+
+    [Fact]
     public void Edits_round_trip_through_the_library_file()
     {
         var path = Path.Combine(Temp(), "library.json");

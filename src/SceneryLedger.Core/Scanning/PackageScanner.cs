@@ -100,7 +100,7 @@ public static partial class PackageScanner
         var result = new List<InstalledPackage>();
         foreach (var (name, active) in listed)
         {
-            if (!seen.Add(name) || installedFolderNames.Contains(name))
+            if (!seen.Add(name) || IsCommunityListing(name) || AlreadyInstalled(name, installedFolderNames))
                 continue;
             if (!name.Contains("airport", StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -126,6 +126,46 @@ public static partial class PackageScanner
         }
 
         return result;
+    }
+
+    private static bool IsCommunityListing(string name)
+    {
+        var head = PackageHead(name);
+        return head.StartsWith("community", StringComparison.Ordinal);
+    }
+
+    private static bool AlreadyInstalled(string contentName, IReadOnlySet<string> installedFolderNames)
+    {
+        var listed = StripCommunityPrefix(contentName);
+        foreach (var installed in installedFolderNames)
+        {
+            var folder = StripCommunityPrefix(installed);
+            if (folder.Length == 0 || listed.Length == 0)
+                continue;
+            if (folder.Equals(listed, StringComparison.OrdinalIgnoreCase)
+                || listed.StartsWith(folder + "-", StringComparison.OrdinalIgnoreCase)
+                || folder.StartsWith(listed + "-", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string StripCommunityPrefix(string name)
+    {
+        var lower = name.Trim().ToLowerInvariant();
+        var head = PackageHead(lower);
+        if (!head.StartsWith("community", StringComparison.Ordinal))
+            return lower;
+        var dash = lower.IndexOf('-');
+        return dash > 0 ? lower[(dash + 1)..] : lower;
+    }
+
+    private static string PackageHead(string name)
+    {
+        var lower = name.Trim().ToLowerInvariant();
+        var dash = lower.IndexOf('-');
+        return dash > 0 ? lower[..dash] : lower;
     }
 
     private static string CreatorFromPackageName(string name)
