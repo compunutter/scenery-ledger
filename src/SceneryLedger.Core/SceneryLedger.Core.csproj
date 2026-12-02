@@ -11,5 +11,8 @@
     <EmbeddedResource Include="..\..\data\airports.tsv.gz">
       <LogicalName>SceneryLedger.Core.airports.tsv.gz</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="..\..\data\code-f.txt">
+      <LogicalName>SceneryLedger.Core.code-f.txt</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>

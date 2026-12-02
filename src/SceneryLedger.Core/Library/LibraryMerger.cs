@@ -19,6 +19,8 @@ public sealed class AirportRow
     public bool GsxBundled { get; init; }
     public string CodeF { get; init; } = "";
     public string CodeFBaseline { get; init; } = "";
+    public bool CodeFSuggested { get; init; }
+    public bool Conflict { get; set; }
     public string Developer { get; init; } = "";
     public string Version { get; init; } = "";
     public string Url { get; init; } = "";
@@ -121,12 +123,23 @@ public static class LibraryMerger
             rows.Add(BuildLooseRow(icao, "GSX", gsx, bundled: false, library, catalog));
         }
 
+        foreach (var group in rows.Where(IsInstalledScenery).GroupBy(row => row.Icao, StringComparer.Ordinal))
+        {
+            if (group.Count() < 2)
+                continue;
+            foreach (var row in group)
+                row.Conflict = true;
+        }
+
         return rows
             .OrderBy(row => row.Icao, StringComparer.Ordinal)
             .ThenBy(row => row.Wishlist ? 2 : row.Source == "GSX" ? 1 : 0)
             .ThenBy(row => row.Developer, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    private static bool IsInstalledScenery(AirportRow row) =>
+        !row.Wishlist && row.Source is not ("GSX" or "Watchlist");
 
     private static readonly Regex LoadOrderPrefix = new(@"^(?:z{2,}|0+)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -164,13 +177,15 @@ public static class LibraryMerger
         var builtIn = primary.Source is "Official" or "Streamed";
         var autoNotes = primary.Active == false
             ? "Disabled in Content Manager"
-            : builtIn
-                ? "Built into MSFS"
-                : primary.Linked
-                    ? "Update via Contrail"
-                    : companions.Count > 0
-                        ? "Also installed as " + string.Join(", ", companions)
-                        : "";
+            : !primary.OnDisk
+                ? "Built into MSFS · listed in Content Manager"
+                : builtIn
+                    ? "Built into MSFS"
+                    : primary.Linked
+                        ? "Update via Contrail"
+                        : companions.Count > 0
+                            ? "Also installed as " + string.Join(", ", companions)
+                            : "";
         var inferredPremium = PremiumHeuristic.Infer(primary.Creator, primary.FolderName, url, primary.Source);
         catalog.TryGet(icao, out var info);
         var catalogueName = info is null ? "" : info.Name;
@@ -197,7 +212,7 @@ public static class LibraryMerger
             gsx is { Count: > 0 },
             bundled,
             FormatProfiles(gsx),
-            primary.FolderPath,
+            primary.OnDisk ? primary.FolderPath : "",
             primary.FolderName,
             primary.ContentType,
             library);
@@ -420,8 +435,10 @@ public static class LibraryMerger
         var notesBaseline = inherited?.Notes ?? autoNotes;
         var urlBaseline = inherited?.Url ?? discoveredUrl;
         var tagBaseline = inherited?.Tag ?? "";
-        var codeBaseline = inherited?.CodeF ?? "";
+        var suggestedCode = CodeFCatalog.Contains(icao) ? "Yes" : "";
+        var codeBaseline = inherited?.CodeF ?? suggestedCode;
         var premiumBaseline = inherited?.Premium ?? inferredPremium;
+        var code = own?.CodeF ?? codeBaseline;
 
         return new AirportRow
         {
@@ -436,8 +453,9 @@ public static class LibraryMerger
             PremiumBaseline = premiumBaseline,
             Gsx = gsxInstalled,
             GsxBundled = bundled && !gsxInstalled,
-            CodeF = own?.CodeF ?? codeBaseline,
+            CodeF = code,
             CodeFBaseline = codeBaseline,
+            CodeFSuggested = own?.CodeF is null && inherited?.CodeF is null && suggestedCode == "Yes",
             Developer = developer,
             Version = version,
             Url = own?.Url ?? urlBaseline,

@@ -172,6 +172,8 @@ public class LibraryTests
         Assert.True(southampton.Premium);
         Assert.True(southampton.Gsx);
         Assert.Equal("No", southampton.CodeF);
+        Assert.False(southampton.CodeFSuggested);
+        Assert.False(southampton.Conflict);
         Assert.Equal("iniBuilds", southampton.Developer);
         Assert.Equal("1.2.0", southampton.Version);
         Assert.Equal("https://inibuilds.com/eghi", southampton.Url);
@@ -183,6 +185,9 @@ public class LibraryTests
         Assert.True(frankfurt.BuiltIn);
         Assert.Equal("Built into MSFS", frankfurt.Notes);
         Assert.Equal("Official", frankfurt.Source);
+        Assert.Equal("Yes", frankfurt.CodeF);
+        Assert.True(frankfurt.CodeFSuggested);
+        Assert.False(frankfurt.Conflict);
 
         var denvers = rows.Where(row => row.Icao == "KDEN").ToList();
         Assert.Equal(2, denvers.Count);
@@ -191,6 +196,7 @@ public class LibraryTests
         Assert.False(asoboDenver.Premium);
         Assert.Equal("Disabled in Content Manager", asoboDenver.Notes);
         Assert.True(asoboDenver.Disabled);
+        Assert.All(denvers, row => Assert.True(row.Conflict));
 
         var newquay = Assert.Single(rows, row => row.Icao == "EGHQ");
         Assert.False(newquay.Premium);
@@ -405,6 +411,127 @@ public class LibraryTests
     }
 
     [Fact]
+    public void Utility_modules_are_skipped_and_two_products_for_one_airport_conflict()
+    {
+        var root = Temp();
+        WritePackage(
+            Path.Combine(root, "Community", "fsuipc-lvar-module"),
+            "FSUIPC7 WASM Event Module",
+            "John L. Dowson",
+            "1.1.0",
+            "MISC",
+            """{"content":[{"path":"modules/LVAR.bgl","size":1,"date":1},{"path":"modules/WASM.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "eddh-hamburg"),
+            "Hamburg Helmut Schmidt",
+            "cs",
+            "0.1.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDH.bgl","size":1,"date":1},{"path":"scenery/LVAR.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "justsim-airport-eddh-hamburg"),
+            "Hamburg Helmut Schmidt",
+            "JustSim",
+            "1.2.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EDDH.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(root, "Community", "inibuilds-airport-eghi-southampton"),
+            "Southampton",
+            "iniBuilds",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHI.bgl","size":1,"date":1}]}""");
+
+        var library = new UserLibrary
+        {
+            PackagesPath = root,
+            GsxPath = Path.Combine(root, "missing-gsx"),
+            Edits =
+            {
+                [RowKeys.Package(Path.Combine(root, "Community", "inibuilds-airport-eghi-southampton"), "EGHI")] =
+                    new RowEdit { CodeF = "No" },
+            },
+        };
+        var rows = LibraryScanner.Scan(library, Temp(), Temp(), Catalog).Rows;
+
+        Assert.DoesNotContain(rows, row => row.Icao is "LVAR" or "WASM" or "FSUIPC");
+        Assert.DoesNotContain(rows, row => row.PackageName.Contains("fsuipc", StringComparison.OrdinalIgnoreCase));
+        var hamburg = rows.Where(row => row.Icao == "EDDH").ToList();
+        Assert.Equal(2, hamburg.Count);
+        Assert.Contains(hamburg, row => row.Developer == "cs" && row.Version == "0.1.0");
+        Assert.Contains(hamburg, row => row.Developer == "JustSim" && row.Version == "1.2.0");
+        Assert.All(hamburg, row => Assert.True(row.Conflict));
+        Assert.All(hamburg, row => Assert.False(row.CodeFSuggested));
+
+        var southampton = Assert.Single(rows, row => row.Icao == "EGHI");
+        Assert.Equal("No", southampton.CodeF);
+        Assert.False(southampton.CodeFSuggested);
+        Assert.False(CodeFCatalog.Contains("EGHI"));
+        Assert.False(CodeFCatalog.Contains("EGLL"));
+        Assert.True(CodeFCatalog.Contains("EDDF"));
+    }
+
+    [Fact]
+    public void A_custom_community_folder_still_includes_store_airports_and_content_xml()
+    {
+        var local = Temp();
+        var roaming = Temp();
+        var community = Path.Combine(Temp(), "Community");
+        Directory.CreateDirectory(Path.Combine(Directory.GetParent(community)!.FullName, "Official"));
+        var storePackages = Path.Combine(local, "Packages", InstallLocator.StorePackageFamily, "LocalCache", "Packages");
+        WritePackage(
+            Path.Combine(community, "inibuilds-airport-eghi-southampton"),
+            "Southampton",
+            "iniBuilds",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGHI.bgl","size":1,"date":1}]}""");
+        WritePackage(
+            Path.Combine(storePackages, "Official", "OneStore", "asobo-airport-egll-london"),
+            "London Heathrow",
+            "Asobo Studio",
+            "1.0.0",
+            "SCENERY",
+            """{"content":[{"path":"scenery/EGLL.bgl","size":1,"date":1}]}""");
+        File.WriteAllText(
+            Path.Combine(local, "Packages", InstallLocator.StorePackageFamily, "LocalCache", "Content.xml"),
+            """<Content><Package name="asobo-airport-eham-schiphol" active="true"/><Package name="asobo-airport-egll-london" active="true"/></Content>""");
+
+        var output = LibraryScanner.Scan(
+            new UserLibrary { PackagesPath = community, GsxPath = Path.Combine(community, "missing-gsx") },
+            local,
+            roaming,
+            Catalog);
+        var rows = output.Rows;
+
+        Assert.Contains(output.Install.AdditionalPackageRoots, path => SamePath(path, Directory.GetParent(community)!.FullName));
+        Assert.Contains(output.Install.AdditionalPackageRoots, path => SamePath(path, storePackages));
+        Assert.Contains(rows, row => row.Icao == "EGHI" && row.Source == "Community");
+
+        var heathrow = Assert.Single(rows, row => row.Icao == "EGLL");
+        Assert.Equal("Official", heathrow.Source);
+        Assert.True(heathrow.BuiltIn);
+        Assert.False(heathrow.Premium);
+        Assert.Equal("Asobo Studio", heathrow.Developer);
+        Assert.Equal("Built into MSFS", heathrow.Notes);
+        Assert.False(string.IsNullOrWhiteSpace(heathrow.PackagePath));
+
+        var schiphol = Assert.Single(rows, row => row.Icao == "EHAM");
+        Assert.Equal("Official", schiphol.Source);
+        Assert.True(schiphol.BuiltIn);
+        Assert.False(schiphol.Premium);
+        Assert.Equal("Asobo Studio", schiphol.Developer);
+        Assert.Equal("", schiphol.PackagePath);
+        Assert.Equal("asobo-airport-eham-schiphol", schiphol.PackageName);
+        Assert.Contains("Content Manager", schiphol.Notes);
+        Assert.Equal("Yes", schiphol.CodeF);
+        Assert.True(schiphol.CodeFSuggested);
+        Assert.False(heathrow.Conflict);
+        Assert.False(schiphol.Conflict);
+    }
+
+    [Fact]
     public void Edits_round_trip_through_the_library_file()
     {
         var path = Path.Combine(Temp(), "library.json");
@@ -420,6 +547,12 @@ public class LibraryTests
         Assert.Equal("EGSS", Assert.Single(loaded.Watchlist));
         Assert.Equal("Yes", loaded.Edits["wish|EGSS"].CodeF);
     }
+
+    private static bool SamePath(string left, string right) =>
+        string.Equals(
+            Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+            Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+            StringComparison.OrdinalIgnoreCase);
 
     private static string Temp()
     {

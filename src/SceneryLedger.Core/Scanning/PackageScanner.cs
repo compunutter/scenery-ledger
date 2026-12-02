@@ -18,6 +18,7 @@ public sealed class InstalledPackage
     public string? Url { get; init; }
     public bool Linked { get; init; }
     public bool? Active { get; init; }
+    public bool OnDisk { get; init; } = true;
     public required IReadOnlyList<string> Icaos { get; init; }
     public required IReadOnlyList<string> BundledGsx { get; init; }
 }
@@ -88,6 +89,61 @@ public static partial class PackageScanner
         return map;
     }
 
+    public static List<InstalledPackage> AirportsListedOnly(
+        IEnumerable<string> contentFiles,
+        IReadOnlySet<string> installedFolderNames,
+        AirportCatalog catalog)
+    {
+        var listed = ReadActivation(contentFiles);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<InstalledPackage>();
+        foreach (var (name, active) in listed)
+        {
+            if (!seen.Add(name) || installedFolderNames.Contains(name))
+                continue;
+            if (!name.Contains("airport", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (ShouldSkipFolder(name))
+                continue;
+
+            var icaos = IcaoExtractor.FromText(name, catalog, allowUnknown: false);
+            if (icaos.Count is 0 or > 4)
+                continue;
+
+            result.Add(new InstalledPackage
+            {
+                FolderPath = "content:" + name,
+                FolderName = name,
+                Source = "Official",
+                Creator = CreatorFromPackageName(name),
+                ContentType = "SCENERY",
+                Active = active,
+                OnDisk = false,
+                Icaos = icaos,
+                BundledGsx = [],
+            });
+        }
+
+        return result;
+    }
+
+    private static string CreatorFromPackageName(string name)
+    {
+        var lower = name.ToLowerInvariant();
+        var cut = lower.IndexOf("-airport", StringComparison.Ordinal);
+        var head = cut > 0 ? lower[..cut] : lower;
+        if (head.Contains("asobo", StringComparison.Ordinal))
+            return "Asobo Studio";
+        if (head.Contains("microsoft", StringComparison.Ordinal))
+            return "Microsoft";
+        if (head.Contains("blackshark", StringComparison.Ordinal))
+            return "Blackshark.ai";
+        if (head.Length == 0)
+            return "";
+        return string.Join(' ', head.Split('-', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Length == 0 ? part : char.ToUpperInvariant(part[0]) + part[1..]));
+    }
+
     private static InstalledPackage? ReadPackage(
         string directory,
         string manifestPath,
@@ -117,7 +173,7 @@ public static partial class PackageScanner
         var releaseNotes = ReadReleaseNotes(rootElement);
 
         var pinned = new List<string>();
-        AddDistinct(pinned, IcaoExtractor.FromText(folderName, catalog, allowUnknown: true));
+        AddDistinct(pinned, IcaoExtractor.FromText(folderName, catalog, allowUnknown: false));
         AddDistinct(pinned, IcaoExtractor.FromText(title, catalog, allowUnknown: false));
 
         var fromLayout = IcaoExtractor.FromLayout(Path.Combine(directory, "layout.json"), catalog);
@@ -229,6 +285,9 @@ public static partial class PackageScanner
         if (name.Contains("modellib") || name.Contains("materiallib") || name.Contains("vcockpit"))
             return true;
         if ((name.Contains("aircraft") || name.Contains("livery") || name.Contains("simobject")) && !name.Contains("airport"))
+            return true;
+        var utility = name.Contains("fsuipc") || name.Contains("lvar") || name.Contains("wasm");
+        if (utility && !name.Contains("airport") && !name.Contains("scenery"))
             return true;
         return false;
     }

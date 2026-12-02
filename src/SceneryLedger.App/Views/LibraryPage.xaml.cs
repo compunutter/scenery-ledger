@@ -60,13 +60,18 @@ public sealed partial class LibraryPage : Page
 
     private void ShowUpdateStatus(string message)
     {
-        Notice.Title = "Updates";
-        Notice.Message = message;
-        Notice.Severity = message.StartsWith("Update check failed", StringComparison.Ordinal)
-            || message.StartsWith("This copy was not installed", StringComparison.Ordinal)
-            ? InfoBarSeverity.Warning
-            : InfoBarSeverity.Informational;
-        Notice.IsOpen = true;
+        var trouble = message.StartsWith("Update check failed", StringComparison.Ordinal)
+            || message.StartsWith("This copy was not installed", StringComparison.Ordinal);
+        var busy = message.StartsWith("Checking", StringComparison.Ordinal)
+            || message.StartsWith("Downloading", StringComparison.Ordinal)
+            || message.StartsWith("Restarting", StringComparison.Ordinal);
+        UpdateText.Text = message;
+        ToolTipService.SetToolTip(UpdateChip, message);
+        UpdateIcon.Glyph = trouble ? "\uE7BA" : busy ? "\uE895" : "\uE73E";
+        UpdateIcon.Foreground = trouble
+            ? new SolidColorBrush(Microsoft.UI.Colors.Firebrick)
+            : (Brush)Application.Current.Resources["LedgerMutedBrush"];
+        UpdateChip.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void OnScan(object sender, RoutedEventArgs e)
@@ -157,6 +162,7 @@ public sealed partial class LibraryPage : Page
         var gsxOnly = GsxFilter.IsChecked == true;
         var missingGsx = MissingGsxFilter.IsChecked == true;
         var codeFOnly = CodeFFilter.IsChecked == true;
+        var conflictsOnly = ConflictFilter.IsChecked == true;
 
         var filtered = session.Rows.Where(row =>
         {
@@ -178,6 +184,8 @@ public sealed partial class LibraryPage : Page
             if (missingGsx && (row.Gsx || !row.HasPackage))
                 return false;
             if (codeFOnly && !row.CodeF.Equals("Yes", StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (conflictsOnly && !row.Conflict)
                 return false;
             return true;
         }).ToList();
@@ -210,6 +218,7 @@ public sealed partial class LibraryPage : Page
             }
             else
             {
+                Notice.Title = session.Status.StartsWith("Scan failed", StringComparison.Ordinal) ? "Scan failed" : "";
                 Notice.Message = session.Banner;
                 Notice.Severity = session.Status.StartsWith("Scan failed", StringComparison.Ordinal)
                     ? InfoBarSeverity.Error
@@ -309,6 +318,10 @@ public sealed partial class LibraryPage : Page
         DetailsScroll.Visibility = Visibility.Visible;
         DetailsScroll.DataContext = row;
         DetailCodeButton.Content = row.CodeF.Length == 0 ? "Code F  –" : "Code F  " + row.CodeF;
+        DetailCodeHint.Visibility = row.CodeFSuggested ? Visibility.Visible : Visibility.Collapsed;
+        DetailCodeHint.Text = "Suggested because a runway is at least 60 m wide and 2,440 m long. This is not a complete Code F list — Heathrow is missing. Click to set your own Yes or No.";
+        DetailConflict.Visibility = row.Conflict ? Visibility.Visible : Visibility.Collapsed;
+        DetailConflict.Text = "Conflict: more than one scenery package is installed for " + row.Icao + ". Each one stays on its own row.";
         DetailSource.Text = row.Source switch
         {
             "Official" or "Streamed" => row.Source + " · built into MSFS" + (row.Linked ? "" : ""),
@@ -320,10 +333,14 @@ public sealed partial class LibraryPage : Page
         if (row.Disabled)
             DetailSource.Text += " · disabled in Content Manager";
         DetailGsx.Text = row.GsxTip;
-        DetailPath.Text = row.PackagePath;
-        DetailPath.Visibility = row.HasPackage ? Visibility.Visible : Visibility.Collapsed;
+        var listedOnly = !row.HasPackage && row.PackageName.Length > 0 && row.BuiltIn;
+        DetailPath.Header = listedOnly ? "Content Manager" : "Package";
+        DetailPath.Text = row.HasPackage ? row.PackagePath : row.PackageName;
+        DetailPath.Visibility = row.HasPackage || listedOnly ? Visibility.Visible : Visibility.Collapsed;
         OpenFolderButton.Visibility = row.HasPackage ? Visibility.Visible : Visibility.Collapsed;
         OpenUrlButton.Visibility = row.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+        FindGsxButton.Content = row.Gsx ? "More GSX profiles" : "Find GSX profile";
+        FindGsxHint.Visibility = row.Gsx ? Visibility.Collapsed : Visibility.Visible;
         RemoveButton.Visibility = row.Wishlist ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -332,7 +349,10 @@ public sealed partial class LibraryPage : Page
         if (sender is not AirportRowView row)
             return;
         if (e.PropertyName is nameof(AirportRowView.CodeF))
+        {
             DetailCodeButton.Content = row.CodeF.Length == 0 ? "Code F  –" : "Code F  " + row.CodeF;
+            DetailCodeHint.Visibility = row.CodeFSuggested ? Visibility.Visible : Visibility.Collapsed;
+        }
         if (e.PropertyName is nameof(AirportRowView.Url))
             OpenUrlButton.Visibility = row.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -399,6 +419,8 @@ public sealed partial class LibraryPage : Page
             PremiumFilter.IsChecked = false;
             GsxFilter.IsChecked = false;
             MissingGsxFilter.IsChecked = false;
+            CodeFFilter.IsChecked = false;
+            ConflictFilter.IsChecked = false;
             ApplyFilter(false);
         }
 
@@ -434,6 +456,17 @@ public sealed partial class LibraryPage : Page
         if (AirportList.SelectedItem is not AirportRowView row || !row.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             return;
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = row.Url, UseShellExecute = true });
+    }
+
+    private void OnFindGsx(object sender, RoutedEventArgs e)
+    {
+        if (AirportList.SelectedItem is not AirportRowView row)
+            return;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = row.GsxSearchUrl,
+            UseShellExecute = true,
+        });
     }
 
     private async void OnExport(object sender, RoutedEventArgs e)
@@ -548,6 +581,7 @@ public sealed partial class LibraryPage : Page
                 gsx = row.Gsx,
                 premium = row.Premium,
                 wishlist = row.Wishlist,
+                conflict = row.Conflict,
                 developer = row.Developer,
                 version = row.Version,
                 notes = row.Notes,

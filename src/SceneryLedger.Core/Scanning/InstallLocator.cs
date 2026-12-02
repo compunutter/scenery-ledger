@@ -6,7 +6,9 @@ public sealed record LocatedInstall(
     string? StreamedRoot,
     string Edition,
     string? UserCfgPath,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<string> AdditionalPackageRoots,
+    IReadOnlyList<string> AdditionalStreamedRoots);
 
 public static class UserCfgReader
 {
@@ -95,6 +97,39 @@ public static class InstallLocator
             _ => Directory.Exists(storeStream) ? storeStream : Directory.Exists(steamStream) ? steamStream : null,
         };
 
+        var additional = new List<string>();
+        var extraStreamed = new List<string>();
+        if (!string.IsNullOrWhiteSpace(packages))
+        {
+            var trimmed = packages.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (Path.GetFileName(trimmed).Equals("Community", StringComparison.OrdinalIgnoreCase))
+            {
+                var parent = Path.GetDirectoryName(trimmed);
+                if (parent is not null &&
+                    (Directory.Exists(Path.Combine(parent, "Official")) || Directory.Exists(Path.Combine(parent, "StreamedPackages"))))
+                    AddExtra(additional, packages, parent);
+            }
+
+            if (!string.IsNullOrWhiteSpace(packagesOverride))
+            {
+                foreach (var candidate in candidates)
+                    AddExtra(additional, packages, candidate.Path);
+                AddExtra(additional, packages, storePackages);
+                AddExtra(additional, packages, steamPackages);
+                foreach (var path in new[] { storeStream, steamStream })
+                {
+                    if (!Directory.Exists(path) || (streamed is not null && SameDir(streamed, path)))
+                        continue;
+                    if (extraStreamed.Any(existing => SameDir(existing, path)))
+                        continue;
+                    extraStreamed.Add(path);
+                }
+            }
+        }
+
+        if (additional.Count > 0 || extraStreamed.Count > 0)
+            notes.Add("Also scanning the default MSFS folders so built-in airports are included.");
+
         var gsxDefault = Path.Combine(roamingAppData, "Virtuali", "GSX", "MSFS");
         string? gsx = !string.IsNullOrWhiteSpace(gsxOverride) ? gsxOverride : gsxDefault;
         if (!Directory.Exists(gsx))
@@ -104,7 +139,25 @@ public static class InstallLocator
                 gsx = null;
         }
 
-        return new LocatedInstall(packages, gsx, streamed, edition, userCfg, notes);
+        return new LocatedInstall(packages, gsx, streamed, edition, userCfg, notes, additional, extraStreamed);
+    }
+
+    private static void AddExtra(List<string> additional, string? primary, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            return;
+        if (primary is not null && SameDir(primary, path))
+            return;
+        if (additional.Any(existing => SameDir(existing, path)))
+            return;
+        additional.Add(Path.GetFullPath(path));
+    }
+
+    private static bool SameDir(string left, string right)
+    {
+        var a = Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var b = Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ConsiderCfg(List<(string Path, string Edition, DateTime Written)> candidates, string cfgPath, string edition)

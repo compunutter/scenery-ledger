@@ -6,7 +6,7 @@ The scanning and merge logic lives in a .NET 8 class library and is covered by t
 
 ## Download
 
-[v0.1.10](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.10) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
+[v0.1.11](https://github.com/compunutter/scenery-ledger/releases/tag/v0.1.11) is a 64-bit Windows installer (`SceneryLedger.App-win-Setup.exe`). It does not need a separate .NET or Windows App Runtime install. The map needs WebView2 (already on current Windows 11) and a network connection for the tiles.
 
 The installer puts **Scenery Ledger** on the desktop and in the Start menu, with the app icon. Installed copies check GitHub for a newer release when they start, download it in the background, and restart into it. The library file stays in `%LOCALAPPDATA%\SceneryLedger\library.json`. A zip of the raw program is still attached for a portable run without updates.
 
@@ -19,14 +19,14 @@ The installer puts **Scenery Ledger** on the desktop and in the Start menu, with
 | Region | ICAO prefix, using the same buckets as the sheet (UK, DE, EI, BE, US, ESP, FR, AU/SW, ME, and the country code otherwise) |
 | Premium | Guessed from the publisher, or from a third-party airport in Official or Streamed. A flightsim.to link is not premium. Click the box to override |
 | GSX | Ticked only when a profile for that ICAO is in the GSX folder. A profile that is still inside the scenery package is mentioned, not ticked |
-| Code F | Not in the package files. Click the cell to cycle blank, Yes, No. The choice is kept |
+| Code F | Suggested when OurAirports lists a runway at least 60 m wide and 2,440 m long. Not an official code, and Heathrow is missing. Click the cell to cycle blank, Yes, No. Your choice is kept |
 | Developer | `creator` in `manifest.json` |
 | Version | `package_version` |
 | URL | A link found in a readme or url file in the package, preferring flightsim.to. Editable |
 | Notes | “Built into MSFS”, “Update via Contrail” for a linked Community package, or “Disabled in Content Manager”. Editable |
 | Tag | Free text, shown as a small pill beside the name (for example Open). Not detected |
 
-Two packages for the same ICAO stay as two rows. Airports you add with **Add airport** stay on the list until a package or a GSX profile covers them, and any name, notes, URL, tag, Code F or premium you set on that wishlist row is kept when the package later appears. Edits are stored in `%LOCALAPPDATA%\SceneryLedger\library.json`. A scan does not write to the simulator or to GSX.
+Two packages for the same ICAO stay as two rows. When they are different products, both rows are marked Conflict and the Conflicts filter shows only those airports. Airports you add with **Add airport** stay on the list until a package or a GSX profile covers them, and any name, notes, URL, tag, Code F or premium you set on that wishlist row is kept when the package later appears. Edits are stored in `%LOCALAPPDATA%\SceneryLedger\library.json`. A scan does not write to the simulator or to GSX.
 
 Source (Community, Official, Streamed, GSX, or not installed) is in the details pane rather than a table column.
 
@@ -39,6 +39,8 @@ MSFS 2024, Microsoft Store and Steam:
 - Steam: `%APPDATA%\Microsoft Flight Simulator 2024\`
 - `Community`, `Official` (including `OneStore` or `Steam` underneath) and `StreamedPackages`
 
+A packages folder set in Settings does not hide the built-in airports. The Store and Steam package folders are scanned as well. If the chosen folder is named Community and Official or StreamedPackages sits beside it, that parent folder is scanned too. `Content.xml` adds official airport packages that are listed in Content Manager but not downloaded yet. Those rows have no folder to open.
+
 GSX Pro airport profiles (shared by MSFS 2020 and 2024):
 
 - `%APPDATA%\Virtuali\GSX\MSFS`
@@ -47,7 +49,7 @@ Aircraft profiles under `%APPDATA%\Virtuali\Airplanes` are ignored. `presets.ini
 
 ## Map
 
-The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. A diamond means a GSX profile is installed, and a circle means it is not. Amber means premium, and slate means it is not. Not installed airports stay pale grey. Nearby airports are clustered. Hovering a marker shows the airport. Clicking it selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
+The map is a WebView2 page. The basemap is the OpenFreeMap Positron style, which does not need an API key. A diamond means a GSX profile is installed, and a circle means it is not. Amber means premium, and slate means it is not. Not installed airports stay pale grey. Nearby airports are clustered. Hovering a marker shows the airport, including when two scenery packages are installed for it. Clicking it selects the row, and selecting a row pans the map. The map needs the WebView2 runtime and a network connection for the tiles and the map script. The table works without either.
 
 ## Build
 
@@ -81,16 +83,16 @@ To refresh the embedded airport list (about 20,000 four-letter idents from [OurA
 python3 tools/build-airport-db.py
 ```
 
-Then rebuild. Airports added to the world after this snapshot still show up when the folder or file name is a known ICAO prefix and is not a brand token such as `GAYA` or `PMDG`.
+Then rebuild. Only catalogue ICAOs are taken from folder names and layout files, so a utility such as the FSUIPC WASM module is not turned into an airport.
 
 ## Limits
 
-- Code F is manual. Nothing in the manifest says whether the aerodrome is Code F.
-- Premium is a guess. Override it when the guess is wrong; clearing the value back to the guess drops the override.
+- Code F is a suggestion from runway width, not an official aerodrome reference code. Airports with narrower runways, including Heathrow, are left blank. Click the cell to override; clearing it back to the suggestion drops the override.
+- Premium is a guess. Asobo and Microsoft airports are not ticked, including the handcrafted ones shipped with MSFS. Override it when the guess is wrong; clearing the value back to the guess drops the override.
 - A Community junction or symlink is labelled “Update via Contrail”. A folder you linked yourself gets the same note.
-- A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped.
-- Two Community folders for one airport are shown once when they are the same product: the names match after a `zzz-` or `00-` load-order prefix is removed, one name extends the other, or the same developer used a shared name such as `vcf-ehle-runways` and `vcf-ehle-aerial-imagery`. A static-removal or exclusion folder is folded into the airport it supports when there is only one. Different products for the same ICAO stay separate. The row keeps the main folder.
-- A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder.
-- Official packages are read, never written.
+- A package with more than 24 ICAO codes and no ICAO in its folder name is treated as world data and skipped. Folders whose names contain FSUIPC, LVAR or WASM, and which are not an airport or scenery package, are skipped.
+- Two Community folders for one airport are shown once when they are the same product: the names match after a `zzz-` or `00-` load-order prefix is removed, one name extends the other, or the same developer used a shared name such as `vcf-ehle-runways` and `vcf-ehle-aerial-imagery`. A static-removal or exclusion folder is folded into the airport it supports when there is only one. Different products for the same ICAO stay separate and are marked Conflict. The row keeps the main folder.
+- A GSX profile file inside another airport's package is not treated as that airport. Installed profiles still come from the GSX folder. **Find GSX profile** opens the flightsim.to search for that ICAO (GSX Pro profiles). flightsim.to does not provide a download the app can install.
+- Official packages are read, never written. A built-in airport that is only named in Content Manager is listed without a package folder.
 - GSX ini files are not filtered into 2020-only versus 2024-only profiles.
 - The Windows build of this repository is what produces the app. The scanner tests do not compile the WinUI project.

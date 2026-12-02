@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Media;
 using SceneryLedger.Core.Catalog;
 using SceneryLedger.Core.Library;
 using SceneryLedger.Core.Scanning;
+using Windows.UI;
 
 namespace SceneryLedger;
 
@@ -247,6 +249,9 @@ public sealed class AirportRowView : INotifyPropertyChanged
         _url = row.Url;
         _notes = row.Notes;
         _tag = row.Tag;
+        RowTint = row.Conflict
+            ? new SolidColorBrush(Color.FromArgb(255, 255, 247, 237))
+            : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -271,6 +276,17 @@ public sealed class AirportRowView : INotifyPropertyChanged
     public string GsxProfileFiles => _row.GsxProfileFiles;
     public string Municipality => _row.Municipality;
     public string Country => _row.Country;
+    public bool Conflict => _row.Conflict;
+    public string ConflictLabel => Conflict ? "Conflict" : "";
+    public Brush RowTint { get; }
+    public bool CodeFSuggested =>
+        _codeF.Equals("Yes", StringComparison.OrdinalIgnoreCase)
+        && _row.CodeFBaseline.Equals("Yes", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(_codeF, _row.CodeFBaseline, StringComparison.Ordinal);
+    public string CodeFTip => CodeFSuggested
+        ? "Suggested from runway width, not an official Code F list. Click to change."
+        : "Click to cycle blank, Yes and No. Your choice is kept.";
+    public string GsxSearchUrl => "https://flightsim.to/discover?category=187&s=" + Uri.EscapeDataString(Icao);
 
     public string Place
     {
@@ -313,7 +329,12 @@ public sealed class AirportRowView : INotifyPropertyChanged
     public string CodeF
     {
         get => _codeF;
-        set => SetText(ref _codeF, value, nameof(CodeF), edit => edit.CodeF = Store(value, _row.CodeFBaseline));
+        set
+        {
+            SetText(ref _codeF, value, nameof(CodeF), edit => edit.CodeF = Store(value, _row.CodeFBaseline));
+            Notify(nameof(CodeFSuggested));
+            Notify(nameof(CodeFTip));
+        }
     }
 
     public string Url

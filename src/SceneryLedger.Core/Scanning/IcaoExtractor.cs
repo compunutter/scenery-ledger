@@ -110,7 +110,7 @@ public static partial class IcaoExtractor
     private static void ConsiderExact(string piece, AirportCatalog catalog, HashSet<string> seen, List<string> found)
     {
         if (piece.Length == 4)
-            TryAdd(piece, catalog, seen, found, allowUnknown: true);
+            TryAdd(piece, catalog, seen, found, allowUnknown: false);
     }
 
     private static void TryAdd(string token, AirportCatalog catalog, HashSet<string> seen, List<string> found, bool allowUnknown)

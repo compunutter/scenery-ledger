@@ -94,6 +94,7 @@
         if (airport.developer) lines.push(escapeHtml(airport.developer) + (airport.version ? " · " + escapeHtml(airport.version) : ""));
         lines.push(airport.premium ? "Premium" : "Not premium");
         lines.push(airport.gsx ? "GSX profile installed" : "No GSX profile");
+        if (airport.conflict) lines.push("Two scenery packages are installed for this airport");
         if (airport.notes) lines.push(escapeHtml(airport.notes));
         return lines.join("<br>");
       }
